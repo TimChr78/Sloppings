@@ -1,6 +1,6 @@
 import { BufferImageSource, Container, Geometry, Mesh, Shader, type Texture } from 'pixi.js';
 import type { Rect, Terrain } from '../sim/terrain';
-import { FIELD_RANGE, packTerrain } from './terrain-field';
+import { packTerrain, repackChange } from './terrain-field';
 
 const CHUNK = 256;
 /** Extra texels around each chunk so linear filtering is seamless across chunk borders. */
@@ -192,15 +192,10 @@ export class TerrainRenderer {
     if (d) this.repack(d);
   }
 
+  /** Re-packs only what a change can affect (see `repackChange`), chunk by chunk. */
   private repack(r: Rect): void {
-    // Surface distances reach FIELD_RANGE px vertically; filtering reaches the apron horizontally.
-    const x0 = r.x0 - APRON - 1;
-    const x1 = r.x1 + APRON + 1;
-    const y0 = r.y0 - FIELD_RANGE - APRON - 1;
-    const y1 = r.y1 + FIELD_RANGE + APRON + 1;
     for (const c of this.chunks) {
-      if (c.x + c.w <= x0 || c.x >= x1 || c.y + c.h <= y0 || c.y >= y1) continue;
-      this.pack(c);
+      if (repackChange(this.terrain, r, c.x - APRON, c.y - APRON, c.w + APRON * 2, c.h + APRON * 2, c.data)) c.source.update();
     }
   }
 
