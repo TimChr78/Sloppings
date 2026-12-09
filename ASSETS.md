@@ -29,7 +29,7 @@ as in the **File** line, and tick them off.
 | 19 | Splat | ✅ received; the dust ring and stars are used. The critter frames are off-model (other style, other animal), so the rigged critter plays the splat |
 | 20 | Burning | ✅ received; flames, embers, smoke and soot are used. The sooty critter frames are off-model, so the rigged critter is tinted to soot under the flames |
 | 21 | Drowning | ✅ received (unrequested); the water column, drops, bubbles and ripples are used, the critter frames are off-model |
-| 22 | Forest water | ⏳ requested |
+| 22 | Forest water | ✅ received 2000×500 (opaque body, art repeats every 1000 px); one period is cut and its wrap cross-faded by the pipeline, the body made 85 % opaque in game |
 | 23 | Forest fire | ⏳ requested |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.

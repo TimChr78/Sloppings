@@ -300,6 +300,30 @@ def plank() -> None:
     print(f"  forest/plank.webp from {img.shape[1]}x{img.shape[0]}")
 
 
+# Forest water (#22): two strips on one sheet. The art repeats every WATER_PERIOD px; one period is
+# cut out and its wrap cross-faded over WATER_BLEND px so it tiles without the sheet's edge seam.
+WATER_PERIOD = 1000
+WATER_BLEND = 160
+WATER_SURFACE_ROWS = (0, 224)
+WATER_BODY_ROWS = (250, 500)
+
+
+def water() -> None:
+    sheet = np.asarray(Image.open(SRC / "forest-water.png").convert("RGBA")).astype(np.float32)
+    for name, (y0, y1) in (("water-surface", WATER_SURFACE_ROWS), ("water-body", WATER_BODY_ROWS)):
+        strip_ = sheet[y0:y1]
+        tile = strip_[:, :WATER_PERIOD].copy()
+        k = np.linspace(0, 1, WATER_BLEND, dtype=np.float32)
+        k = (k * k * (3 - 2 * k))[None, :, None]
+        tile[:, :WATER_BLEND] = strip_[:, WATER_PERIOD : WATER_PERIOD + WATER_BLEND] * (1 - k) + tile[:, :WATER_BLEND] * k
+        if name == "water-body":
+            tile[..., 3] = 255
+        im = Image.fromarray(np.clip(tile + 0.5, 0, 255).astype(np.uint8), "RGBA")
+        im = im.resize((1024, round(im.height * 1024 / WATER_PERIOD)), Image.LANCZOS)
+        im.save(OUT / "forest" / f"{name}.webp", quality=90, method=6)
+        print(f"  forest/{name}.webp {im.width}x{im.height}")
+
+
 def hud() -> None:
     """HUD kit pieces and skill portraits as separate images for the HTML HUD."""
     out = OUT / "hud"
@@ -478,6 +502,7 @@ def main() -> None:
     material("forest-soil.png", "forest/soil.webp")
     material("forest-steel.png", "forest/steel.webp", 1024)
     plank()
+    water()
     print("edge strips")
     strip("forest-lip-top.png", "forest/lip-top.webp")
     strip("forest-lip-under.png", "forest/lip-under.webp")

@@ -8,6 +8,13 @@ export interface WorldLook extends WorldStyle {
   backdrop: BackdropLayer[];
   /** Entrance, exit and other object art. */
   objects: Atlas;
+  /** Water: the surface strip and the body below it, both repeating sideways. */
+  water: WaterArt;
+}
+
+export interface WaterArt {
+  surface: Texture;
+  body: Texture;
 }
 
 const base = import.meta.env.BASE_URL;
@@ -31,7 +38,7 @@ async function load(path: string, repeat: boolean): Promise<Texture> {
  */
 const STYLES: Record<string, () => Promise<WorldLook>> = {
   forest: async () => {
-    const [rock, soil, steel, plank, lipTop, lipUnder, bgFar, bgMid, objects] = await Promise.all([
+    const [rock, soil, steel, plank, lipTop, lipUnder, bgFar, bgMid, objects, waterSurface, waterBody] = await Promise.all([
       load('forest/rock.webp', true),
       load('forest/soil.webp', true),
       load('forest/steel.webp', true),
@@ -41,6 +48,8 @@ const STYLES: Record<string, () => Promise<WorldLook>> = {
       load('forest/bg-far.webp', true),
       load('forest/bg-mid.webp', true),
       Atlas.load('forest/objects.json'),
+      load('forest/water-surface.webp', true),
+      load('forest/water-body.webp', true),
     ]);
     return {
       rock,
@@ -48,6 +57,7 @@ const STYLES: Record<string, () => Promise<WorldLook>> = {
       steel,
       plank,
       objects,
+      water: { surface: waterSurface, body: waterBody },
       lipTop,
       lipUnder,
       rockScale: 200,

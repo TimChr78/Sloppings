@@ -100,10 +100,10 @@ export class GameView {
     this.backdrop = new Backdrop(style.backdrop);
     this.app.stage.addChildAt(this.backdrop.container, 0);
     this.objects?.destroy();
-    this.objects = new LevelObjectsView(style.objects, this.world);
+    this.objects = new LevelObjectsView(style.objects, this.world, style.water);
     this.fx?.destroy();
     this.fx = new Fx(fxAtlas, this.world.terrain);
-    this.layer.addChild(this.objects.back, this.terrainView.container, this.objects.front, this.crittersLayer, this.objects.decorFront, this.fx.container, this.crittersGfx);
+    this.layer.addChild(this.objects.back, this.terrainView.container, this.objects.front, this.crittersLayer, this.objects.water, this.objects.decorFront, this.fx.container, this.crittersGfx);
     this.zoom = this.defaultZoom();
     this.camX = level.camera?.x ?? 0;
     this.camY = level.camera?.y ?? 0;
