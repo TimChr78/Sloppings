@@ -2,7 +2,7 @@ import { Assets, Container, Sprite, type Spritesheet, type Texture } from 'pixi.
 import { BODY_H } from '../sim/constants';
 
 /** Feet to beanie top in art px, at rest. */
-export const RIG_HEIGHT = 1190;
+export const RIG_HEIGHT = 1890;
 
 export type BoneName =
   | 'body'
@@ -12,6 +12,7 @@ export type BoneName =
   | 'earNear'
   | 'earFar'
   | 'beanie'
+  | 'goggles'
   | 'eyeNear'
   | 'eyeFar'
   | 'mouth'
@@ -33,9 +34,15 @@ interface BoneDef {
   name: BoneName;
   /** Atlas frame drawn by this bone, if any. */
   frame?: string;
-  /** Joint in this bone's own frame (art px from the frame's top-left). Default: centre. */
-  pivot?: [number, number];
-  /** Where the joint sits in the parent's frame (art px from the parent frame's top-left). */
+  /**
+   * The joint on this bone's own piece, in source-sheet px (where the piece sits on the parts sheet).
+   * Default: the frame's centre; for a bone without a frame, the point given by `at`.
+   */
+  joint?: [number, number];
+  /**
+   * Where the joint attaches to the parent, in the parent's sheet px (a point on the parent's piece).
+   * For the root bone: the offset from the feet.
+   */
   at: [number, number];
   scale?: [number, number];
   /** Children, back to front. A child listed before `'self'` draws behind this bone's sprite. */
@@ -43,67 +50,93 @@ interface BoneDef {
 }
 
 /**
- * The critter as a tree of bones, back to front. Coordinates were measured on
- * the delivered parts sheet. The body's joint is the hip centre; the root
- * puts the feet at (0, 0).
+ * The side-profile critter (parts sheet R4) as a tree of bones, back to front.
+ * Every point is measured on the delivered sheet, so a piece's joint and the
+ * spot it attaches to on its parent can be read straight off the image.
+ * The body's joint is the near hip; the root puts the feet at (0, 0).
  */
 const SKELETON: BoneDef = {
   name: 'body',
-  // The body has no sprite of its own; it uses the torso's frame, so limbs are placed in torso px.
-  pivot: [176, 370],
-  at: [0, -328],
+  joint: [836, 1268],
+  at: [0, -621],
   children: [
     {
-      // The "arm-lower" pieces are whole arms (shoulder to paw, elbow drawn in), so each arm is one
-      // rigid sprite; the upper-arm pieces are unused. armUpper* is a bare shoulder joint, so poses
-      // can still split a swing between shoulder and "elbow" rotation (they simply add up).
       name: 'armUpperFar',
-      at: [262, 112],
-      children: [{ name: 'armLowerFar', frame: 'parts/arm-lower-far', pivot: [52, 45], at: [0, 0], children: ['self', { name: 'handFar', at: [176, 250] }] }],
+      frame: 'parts/arm-upper-far',
+      joint: [1612, 748],
+      at: [880, 792],
+      children: [
+        {
+          name: 'armLowerFar',
+          frame: 'parts/arm-lower-far',
+          joint: [1688, 1018],
+          at: [1604, 968],
+          children: ['self', { name: 'handFar', at: [1848, 1228] }],
+        },
+        'self',
+      ],
     },
     {
       name: 'legUpperFar',
       frame: 'parts/leg-upper-far',
-      pivot: [96, 46],
-      at: [238, 360],
-      children: ['self', { name: 'legLowerFar', frame: 'parts/leg-lower-far', pivot: [80, 40], at: [96, 178] }],
+      joint: [1165, 1262],
+      at: [868, 1258],
+      scale: [1.1, 1.1],
+      children: [{ name: 'legLowerFar', frame: 'parts/leg-lower-far', joint: [1188, 1540], at: [1196, 1478] }, 'self'],
     },
-    { name: 'tail', frame: 'parts/tail', pivot: [16, 70], at: [44, 372], scale: [-1, 1] },
+    { name: 'tail', frame: 'parts/tail', joint: [640, 1300], at: [775, 1190], scale: [0.88, 0.88] },
     {
       name: 'torso',
       frame: 'parts/torso',
-      pivot: [176, 370],
-      at: [176, 370],
-      children: ['self', { name: 'chest', at: [250, 250] }],
+      joint: [836, 1268],
+      at: [836, 1268],
+      children: ['self', { name: 'chest', at: [1060, 930] }],
     },
     {
       name: 'legUpperNear',
       frame: 'parts/leg-upper-near',
-      pivot: [92, 46],
-      at: [126, 368],
-      children: ['self', { name: 'legLowerNear', frame: 'parts/leg-lower-near', pivot: [76, 40], at: [90, 182] }],
+      joint: [834, 1270],
+      at: [836, 1268],
+      children: [{ name: 'legLowerNear', frame: 'parts/leg-lower-near', joint: [750, 1562], at: [832, 1522] }, 'self'],
     },
     {
       name: 'head',
       frame: 'parts/head',
-      pivot: [196, 396],
-      at: [172, 46],
+      joint: [330, 600],
+      at: [1005, 668],
       children: [
-        { name: 'earFar', frame: 'parts/ear-far', pivot: [46, 128], at: [318, 130] },
+        { name: 'earNear', at: [140, 240] },
+        { name: 'earFar', at: [140, 240] },
         'self',
-        { name: 'eyeFar', frame: 'face/neutral-eye', at: [334, 212], scale: [0.62, 0.8] },
-        { name: 'eyeNear', frame: 'face/neutral-eye', at: [224, 214], scale: [0.78, 0.86] },
-        { name: 'nose', frame: 'face/nose', at: [300, 286], scale: [0.85, 0.85] },
-        { name: 'mouth', frame: 'face/neutral-mouth', at: [294, 334], scale: [0.62, 0.62] },
-        { name: 'earNear', frame: 'parts/ear-near', pivot: [104, 140], at: [92, 168] },
-        { name: 'beanie', frame: 'parts/beanie', pivot: [206, 300], at: [200, 176] },
-        { name: 'overhead', at: [200, -150] },
+        { name: 'nose', at: [510, 390] },
+        { name: 'mouth', at: [440, 470] },
+        { name: 'eyeFar', at: [440, 318] },
+        { name: 'eyeNear', frame: 'face/neutral-eye', at: [438, 318], scale: [0.72, 0.9] },
+        {
+          name: 'beanie',
+          frame: 'parts/beanie',
+          joint: [960, 400],
+          at: [322, 214],
+          children: ['self', { name: 'goggles', frame: 'parts/goggles', joint: [1620, 335], at: [1150, 330], scale: [0.5, 0.5] }],
+        },
+        { name: 'overhead', at: [330, -120] },
       ],
     },
     {
       name: 'armUpperNear',
-      at: [82, 112],
-      children: [{ name: 'armLowerNear', frame: 'parts/arm-lower-near', pivot: [66, 45], at: [0, 0], children: ['self', { name: 'handNear', at: [152, 252] }] }],
+      frame: 'parts/arm-upper-near',
+      joint: [1366, 756],
+      at: [850, 800],
+      children: [
+        {
+          name: 'armLowerNear',
+          frame: 'parts/arm-lower-near',
+          joint: [1338, 1048],
+          at: [1346, 980],
+          children: ['self', { name: 'handNear', at: [1528, 1246] }],
+        },
+        'self',
+      ],
     },
   ],
 };
@@ -124,7 +157,7 @@ const LEVEL_SCALES = [0.35, 0.2, 0.11, 0.06, 0.035];
 const MAX_MINIFY = 1.8;
 
 interface ArtFrame {
-  art: { w: number; h: number };
+  art: { w: number; h: number; sheetX: number; sheetY: number };
 }
 
 let sheets: Spritesheet[] = [];
@@ -177,9 +210,15 @@ export function critterTexture(frame: string): Texture {
 }
 
 /** Original-art size of a frame; the rig works in art px whatever the atlas level. */
+function artInfo(frame: string): ArtFrame['art'] {
+  const f = (sheets[level].data.frames as Record<string, unknown>)[frame] as ArtFrame | undefined;
+  if (!f) throw new Error(`critter atlas has no frame "${frame}"`);
+  return f.art;
+}
+
 function artSize(frame: string): [number, number] {
-  const f = (sheets[level].data.frames as Record<string, unknown>)[frame] as ArtFrame;
-  return [f.art.w, f.art.h];
+  const a = artInfo(frame);
+  return [a.w, a.h];
 }
 
 /** Points `sprite` at `frame` in the current level, scaled so its texture covers the frame's art size. */
@@ -212,20 +251,21 @@ export class CritterRig {
     return this.bones.get(name)!;
   }
 
-  private build(def: BoneDef, parent: Container, parentPivot: [number, number]): void {
+  /** `parentJoint` is the parent's joint in the parent's sheet px; children's `at` are in the same space. */
+  private build(def: BoneDef, parent: Container, parentJoint: [number, number]): void {
     const node = new Container();
     let sprite: Sprite | null = null;
-    let pivot: [number, number] = def.pivot ?? [0, 0];
+    let joint: [number, number] = def.joint ?? def.at;
     if (def.frame) {
       sprite = new Sprite();
       const [w, h] = applyFrame(sprite, def.frame);
       this.frames.set(sprite, def.frame);
-      pivot = def.pivot ?? [w / 2, h / 2];
-      sprite.anchor.set(pivot[0] / w, pivot[1] / h);
+      const a = artInfo(def.frame);
+      joint = def.joint ?? [a.sheetX + w / 2, a.sheetY + h / 2];
+      sprite.anchor.set((joint[0] - a.sheetX) / w, (joint[1] - a.sheetY) / h);
     }
-    // `at` is measured from the parent frame's top-left; the parent's origin is its pivot.
-    const restX = def.at[0] - parentPivot[0];
-    const restY = def.at[1] - parentPivot[1];
+    const restX = def.at[0] - parentJoint[0];
+    const restY = def.at[1] - parentJoint[1];
     const [sx, sy] = def.scale ?? [1, 1];
     node.position.set(restX, restY);
     node.scale.set(sx, sy);
@@ -237,7 +277,7 @@ export class CritterRig {
       if (k === 'self') {
         if (sprite) node.addChild(sprite);
       } else {
-        this.build(k, node, pivot);
+        this.build(k, node, joint);
       }
     }
   }
@@ -261,7 +301,7 @@ export class CritterRig {
    * Shows `frame` attached at bone `at` (or hides it with null). `grip` is the
    * point of the prop held at the bone, in art px of the prop.
    */
-  setProp(at: BoneName, frame: string | null, grip?: [number, number], rotationDeg = 0, scale = 1): Sprite | null {
+  setProp(at: BoneName, frame: string | null, grip?: [number, number], rotationDeg = 0, scale = 1, front = false): Sprite | null {
     let s = this.props.get(at);
     if (!frame) {
       if (s) s.visible = false;
@@ -278,6 +318,12 @@ export class CritterRig {
       } else {
         node.addChild(s);
       }
+    }
+    if (at === 'handNear' || at === 'handFar') {
+      // Handles go behind the paw (the fist closes over them); things held in the palm go in front.
+      const parent = s.parent!;
+      const want = front ? parent.children.length - 1 : 0;
+      if (parent.getChildIndex(s) !== want) parent.setChildIndex(s, want);
     }
     s.visible = true;
     const [w, h] = applyFrame(s, frame, scale);

@@ -24,21 +24,28 @@ OUT = ROOT / "public" / "assets"
 
 # Sheet layouts: piece name -> (x0, y0, x1, y1) box on the source sheet.
 CRITTER_PARTS = {
-    "head": (100, 60, 530, 520),
-    "beanie": (650, 50, 1080, 430),
-    "ear-near": (1185, 150, 1370, 340),
-    "ear-far": (1450, 155, 1605, 335),
-    "torso": (120, 555, 505, 1035),
-    "arm-upper-near": (595, 470, 785, 728),
-    "arm-lower-near": (835, 476, 1068, 806),
-    "arm-upper-far": (1147, 471, 1333, 719),
-    "arm-lower-far": (1390, 475, 1642, 798),
-    "leg-upper-near": (593, 769, 805, 1033),
-    "leg-lower-near": (856, 830, 1067, 1094),
-    "leg-upper-far": (1138, 770, 1356, 1026),
-    "leg-lower-far": (1397, 824, 1615, 1086),
-    "tail": (1657, 835, 1902, 1004),
+    # Side-profile parts sheet (R4). Limbs are split at elbows and knees.
+    "head": (130, 140, 680, 670),
+    "beanie": (790, 85, 1295, 545),
+    "goggles": (1360, 178, 1880, 492),
+    "torso": (548, 600, 1212, 1560),
+    "arm-upper-near": (1260, 686, 1481, 1003),
+    "arm-lower-near": (1277, 1003, 1620, 1339),
+    "arm-upper-far": (1512, 675, 1721, 990),
+    "arm-lower-far": (1618, 990, 1910, 1282),
+    "leg-upper-far": (1037, 1198, 1310, 1510),
+    "leg-lower-far": (1082, 1510, 1405, 1864),
+    "leg-lower-near": (630, 1525, 919, 1942),
+    "tail": (105, 1065, 673, 1559),
 }
+# The near thigh is drawn overlapping the torso's hip: it is cut out of the torso
+# with this shape (an ellipse for its rounded top over a box for the rest).
+NEAR_THIGH = {"cx": 834, "cy": 1352, "rx": 119, "ry": 130, "bottom": 1560}
+# The beanie is drawn tilted, showing its dark inside below the cuff; worn, the
+# head fills that. Everything below this line (the cuff's lower edge) is removed.
+BEANIE_CUFF_EDGE = [(880, 532), (930, 474), (1000, 414), (1060, 374), (1120, 348), (1180, 337), (1250, 332), (1300, 330)]
+# Behind the thigh the torso gets dark fur, so a swinging leg never shows a hole.
+HIP_SOCKET = {"cx": 834, "cy": 1300, "rx": 112, "ry": 105, "rgb": (104, 66, 40)}
 CRITTER_PROPS = {
     "pickaxe": (30, 90, 420, 527),
     "hammer": (482, 93, 739, 523),
@@ -51,21 +58,16 @@ CRITTER_PROPS = {
     "harness": (1197, 615, 1576, 1071),
     "climbing-pick": (1614, 622, 1951, 1069),
 }
-# Faces share one box size so each expression keeps its layout.
-_FACE_ROWS = (140, 600)
-_FACE_COLS = (660, 1110, 1530)
-CRITTER_FACES = {
-    name: (x, y, x + 420, y + 420)
-    for name, (x, y) in zip(
-        ["neutral", "happy", "determined", "surprised", "scared", "pain"],
-        [(c, r) for r in _FACE_ROWS for c in _FACE_COLS],
-    )
+# Faces (R2): one eye with its brow per expression; the side view shows one eye.
+# The head has its smile and nose drawn in, so mouths are not used.
+CRITTER_EYES = {
+    "neutral": (860, 215, 990, 395),
+    "happy": (1315, 212, 1465, 375),
+    "determined": (1745, 255, 1895, 392),
+    "surprised": (860, 640, 990, 850),
+    "scared": (1305, 650, 1450, 860),
+    "pain": (1750, 690, 1925, 835),
 }
-# Each expression box holds one eye (with brow) above a mouth; split them so
-# the rig can place two eyes. Split rows are local to the 420 px box.
-FACE_SPLIT = {140: 245, 600: 285}
-# The parts-sheet head has no nose: take it from the reference head.
-CRITTER_NOSE = (488, 588, 566, 650)
 
 # Forest objects. Both entrance states share one camera: the open half sits
 # ENTRANCE_SHIFT px to the right of the closed half on the source sheet.
@@ -331,21 +333,55 @@ def fx_atlas() -> None:
     pack_atlas(pieces, 1.0, OUT / "fx", "fx", width=2048)
 
 
+def near_thigh(parts: np.ndarray) -> tuple[np.ndarray, np.ndarray, tuple[np.ndarray, int, int]]:
+    """Splits the near thigh off the torso; returns the torso sheet (thigh removed, socket filled) and the thigh piece."""
+    h, w = parts.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    t = NEAR_THIGH
+    ell = ((xx - t["cx"]) / t["rx"]) ** 2 + ((yy - t["cy"]) / t["ry"]) ** 2 <= 1
+    box = (np.abs(xx - t["cx"]) <= t["rx"]) & (yy >= t["cy"]) & (yy < t["bottom"])
+    mask = ell | box
+    thigh = parts.copy()
+    thigh[~mask] = 0
+    x0, y0 = t["cx"] - t["rx"] - 10, t["cy"] - t["ry"] - 10
+    piece = cut(thigh, (x0, y0, t["cx"] + t["rx"] + 10, t["bottom"]), 400, True)
+    torso = parts.copy()
+    torso[mask] = 0
+    sk = HIP_SOCKET
+    sock = mask & (((xx - sk["cx"]) / sk["rx"]) ** 2 + ((yy - sk["cy"]) / sk["ry"]) ** 2 <= 1)
+    torso[sock] = (*sk["rgb"], 255)
+    return torso, mask, piece
+
+
+def trim_beanie(parts: np.ndarray) -> np.ndarray:
+    """Removes the beanie's visible inside (below the cuff edge), so the head shows there when worn."""
+    out = parts.copy()
+    xs = np.array([p[0] for p in BEANIE_CUFF_EDGE], float)
+    ys = np.array([p[1] for p in BEANIE_CUFF_EDGE], float)
+    x0, y0, x1, y1 = CRITTER_PARTS["beanie"]
+    cols = np.arange(int(xs[0]), x1)
+    edge = np.interp(cols, xs, ys)
+    for c, e in zip(cols, edge):
+        out[int(np.ceil(e)) : y1, c] = 0
+    return out
+
+
 def critter_atlas() -> None:
-    """Packs critter parts, face features and props into one sprite sheet (PixiJS JSON format)."""
+    """Packs critter parts, eyes and props into one sprite sheet (PixiJS JSON format), at several detail levels."""
     pieces: dict[str, tuple[np.ndarray, int, int]] = {}
     parts = np.asarray(Image.open(SRC / "critter-parts.png").convert("RGBA"))
+    torso_sheet, _, thigh = near_thigh(parts)
+    pieces["parts/leg-upper-near"] = thigh
+    beanie_sheet = trim_beanie(parts)
     for name, box in CRITTER_PARTS.items():
-        pieces[f"parts/{name}"] = cut(parts, box, 200, True)
+        src = torso_sheet if name == "torso" else beanie_sheet if name == "beanie" else parts
+        pieces[f"parts/{name}"] = cut(src, box, 200, True)
     props = np.asarray(Image.open(SRC / "critter-props.png").convert("RGBA"))
     for name, box in CRITTER_PROPS.items():
         pieces[f"props/{name}"] = cut(props, box, 120, name != "spark")
     faces = np.asarray(Image.open(SRC / "critter-faces.png").convert("RGBA"))
-    for name, (x0, y0, x1, y1) in CRITTER_FACES.items():
-        split = y0 + FACE_SPLIT[y0]
-        pieces[f"face/{name}-eye"] = cut(faces, (x0, y0, x1, split), 30, False)
-        pieces[f"face/{name}-mouth"] = cut(faces, (x0, split, x1, y1), 30, False)
-    pieces["face/nose"] = oval(cut(faces, CRITTER_NOSE, 30, True))
+    for name, box in CRITTER_EYES.items():
+        pieces[f"face/{name}-eye"] = cut(faces, box, 20, False)
 
     out = OUT / "critter"
     out.mkdir(parents=True, exist_ok=True)

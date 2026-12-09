@@ -8,8 +8,8 @@ as in the **File** line, and tick them off.
 
 | # | Asset | State |
 | --- | --- | --- |
-| 1 | Critter parts | ✅ received 2000×1125 (plenty of resolution); packed into `public/assets/critter/critter-*.png`. Head redo wanted: R1 |
-| 2 | Critter faces | ✅ received; works, but faked: one eye per expression is used twice. Redo wanted: R2 |
+| 1 | Critter parts | ✅ replaced by the side-profile sheet delivered as R4 (2000², limbs split at elbows and knees, goggles separate); the near thigh is cut out of the torso by the pipeline |
+| 2 | Critter faces | ✅ replaced by R2; the side view uses one eye (with brow) per expression; the smile is part of the head |
 | 3 | Critter props | ✅ received; replaced by the spaced-out R3 sheet |
 | 4 | Forest rock | ✅ received 2000², seams blended by pipeline. Optional redo: R5 |
 | 5 | Forest soil | ✅ received 2000², seams blended by pipeline |
@@ -31,6 +31,8 @@ Sources live in `art/source/` (git-ignored for now) and are processed by `tools/
 Lower resolutions than the specs below are fine for now; the pipeline accepts any size.
 
 ## Redo list
+
+R1–R4 were delivered; R1 (front-facing head) is kept for menus, R2 and R4 are in the game.
 
 These work in the game today, but each needed a workaround or falls short of its brief. Same rules as
 below. Highest value first.

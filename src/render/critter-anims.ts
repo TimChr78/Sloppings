@@ -6,7 +6,7 @@ import { RIG_HEIGHT, type BoneName, type CritterRig } from './critter-rig';
  * Procedural poses for the cut-out critter. Angles are degrees, positive is
  * clockwise. For a critter facing right: a limb hanging down swings
  * *forward* with negative angles; the body leans forward with positive ones.
- * Offsets are art px (the rig is ~1190 art px tall).
+ * Offsets are art px (the rig is ~1890 art px tall).
  */
 
 export type Expression = 'neutral' | 'happy' | 'determined' | 'surprised' | 'scared' | 'pain';
@@ -53,6 +53,8 @@ interface Prop {
   grip: [number, number];
   rot: number;
   scale: number;
+  /** Drawn over the paw (held in the palm) instead of behind it (a handle in the fist). */
+  front?: boolean;
 }
 
 const TAU = Math.PI * 2;
@@ -64,13 +66,13 @@ const s = Math.sin;
  * and straight up when the arm points forward, as in a real fist grip. Swings
  * flex the wrist a little past that (up to ~140) at the moment of impact.
  */
-const PICKAXE: Prop = { frame: 'props/pickaxe', grip: [169, 324], rot: 90, scale: 1.12 };
-const HAMMER: Prop = { frame: 'props/hammer', grip: [102, 317], rot: 90, scale: 0.86 };
-const UMBRELLA: Prop = { frame: 'props/umbrella-open', grip: [210, 367], rot: 0, scale: 1.63 };
-const BOMB: Prop = { frame: 'props/bomb', grip: [116, 198], rot: 0, scale: 0.67 };
-const BADGE: Prop = { frame: 'props/stop-badge', grip: [127, 127], rot: 0, scale: 0.44 };
+const PICKAXE: Prop = { frame: 'props/pickaxe', grip: [169, 324], rot: 90, scale: 1.68 };
+const HAMMER: Prop = { frame: 'props/hammer', grip: [102, 317], rot: 90, scale: 1.29 };
+const UMBRELLA: Prop = { frame: 'props/umbrella-open', grip: [210, 367], rot: 0, scale: 2.44 };
+const BOMB: Prop = { frame: 'props/bomb', grip: [116, 198], rot: 0, scale: 1.01, front: true };
+const BADGE: Prop = { frame: 'props/stop-badge', grip: [127, 127], rot: 0, scale: 0.66 };
 /** Drawn leaning ~40° clockwise on its sheet, so its rotations come out ~40° more forward than the others'. */
-const ICE_PICK: Prop = { frame: 'props/climbing-pick', grip: [108, 299], rot: 0, scale: 0.59 };
+const ICE_PICK: Prop = { frame: 'props/climbing-pick', grip: [108, 299], rot: 0, scale: 0.89 };
 
 function base(): Pose {
   return {
@@ -320,12 +322,12 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
 };
 
 /**
- * Each arm is one rigid whole-arm sprite drawn with the elbow already bent, so
- * at rotation 0 the paw points this many degrees forward of straight down.
- * Poses are written as if a straight arm hangs at 0; this cancels the drawn
- * bend (and props in the hand are turned back by the same amount).
+ * The forearms are drawn angled forward (paw ahead of the elbow), so at
+ * rotation 0 they point this many degrees forward of straight down. Poses are
+ * written as if a straight arm hangs at 0; this cancels the drawn angle (and
+ * props in the hand are turned back by the same amount).
  */
-const ARM_BEND: Partial<Record<BoneName, number>> = { armLowerNear: 22, armLowerFar: 31 };
+const ARM_BEND: Partial<Record<BoneName, number>> = { armLowerNear: 43, armLowerFar: 36 };
 
 const ALL_BONES: BoneName[] = [
   'body',
@@ -354,7 +356,7 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
   const p = base();
   ANIMS[input.state]?.(p, input.t, input);
   if (input.fuse > 0 && input.state !== 'ohno') {
-    p.overhead = { ...BOMB, scale: 0.55, rot: 8 * s(input.t * 0.6) };
+    p.overhead = { ...BOMB, scale: 0.8, rot: 8 * s(input.t * 0.6) };
   }
 
   // Idle life: blink every few seconds, tail and ears never fully still.
@@ -380,16 +382,13 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
   rig.root.alpha = p.alpha;
   rig.root.tint = p.tint;
 
+  // Side view: one eye; the smile and nose are part of the head art.
   rig.setFrame('eyeNear', `face/${p.face}-eye`);
-  rig.setFrame('eyeFar', `face/${p.face}-eye`);
-  rig.setFrame('mouth', `face/${p.face}-mouth`);
-  for (const e of ['eyeNear', 'eyeFar'] as const) {
-    const b = rig.bone(e);
-    b.node.scale.set(b.restSX, b.restSY * p.eyes);
-  }
+  const eye = rig.bone('eyeNear');
+  eye.node.scale.set(eye.restSX, eye.restSY * p.eyes);
 
   const prop = (at: BoneName, pr: Prop | null, unbend = 0) =>
-    rig.setProp(at, pr?.frame ?? null, pr?.grip, (pr?.rot ?? 0) - unbend, pr?.scale ?? 1);
+    rig.setProp(at, pr?.frame ?? null, pr?.grip, (pr?.rot ?? 0) - unbend, pr?.scale ?? 1, pr?.front ?? false);
   prop('handNear', p.hand, ARM_BEND.armLowerNear);
   prop('handFar', p.handFar, ARM_BEND.armLowerFar);
   prop('chest', p.chest);
