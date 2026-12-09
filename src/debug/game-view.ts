@@ -3,7 +3,9 @@ import { BODY_H, BODY_HALF_W, TICK_MS } from '../sim/constants';
 import type { Critter } from '../sim/critter';
 import type { Command, CommandInput, LevelDef, Replay, Skill } from '../sim/level';
 import { World } from '../sim/world';
-import { TerrainView } from './terrain-view';
+import { Backdrop } from '../render/backdrop';
+import { TerrainRenderer } from '../render/terrain-renderer';
+import { worldStyle } from '../render/world-styles';
 
 /** Critter height on screen at default zoom, in CSS px, on a 1080 px tall viewport. */
 const CRITTER_PX_AT_1080 = 60;
@@ -28,10 +30,11 @@ export class GameView {
   onChange: () => void = () => {};
 
   private readonly layer = new Container();
-  private readonly backdrop = new Graphics();
   private readonly objectsGfx = new Graphics();
   private readonly crittersGfx = new Graphics();
-  private terrainView: TerrainView | null = null;
+  private terrainView: TerrainRenderer | null = null;
+  private backdrop: Backdrop | null = null;
+  private loadToken = 0;
   private acc = 0;
   private zoom = 1;
   private camX = 0;
@@ -51,7 +54,8 @@ export class GameView {
       antialias: true,
       autoDensity: true,
       resolution: Math.min(window.devicePixelRatio || 1, 3),
-      preference: 'webgpu',
+      // Terrain shaders are GLSL for now; WebGL2 runs everywhere we target.
+      preference: 'webgl',
     });
     parent.appendChild(app.canvas);
     const view = new GameView(app);
@@ -61,17 +65,22 @@ export class GameView {
     return view;
   }
 
-  load(level: LevelDef, replay?: Replay): void {
+  async load(level: LevelDef, replay?: Replay): Promise<void> {
+    const token = ++this.loadToken;
+    const style = await worldStyle(level.world);
+    if (token !== this.loadToken) return; // a newer load started meanwhile
     this.level = level;
     this.world = new World(level);
     this.playback = replay ? [...replay.commands].sort((a, b) => a.tick - b.tick) : null;
     this.acc = 0;
     this.paused = false;
     this.layer.removeChildren();
-    this.terrainView?.container.destroy({ children: true, texture: true, textureSource: true });
-    this.terrainView = new TerrainView(this.world.terrain);
-    this.drawBackdrop();
-    this.layer.addChild(this.backdrop, this.terrainView.container, this.objectsGfx, this.crittersGfx);
+    this.terrainView?.destroy();
+    this.terrainView = new TerrainRenderer(this.world.terrain, style);
+    this.backdrop?.destroy();
+    this.backdrop = new Backdrop(style.backdrop);
+    this.app.stage.addChildAt(this.backdrop.container, 0);
+    this.layer.addChild(this.terrainView.container, this.objectsGfx, this.crittersGfx);
     this.zoom = this.defaultZoom();
     this.camX = level.camera?.x ?? 0;
     this.camY = level.camera?.y ?? 0;
@@ -111,6 +120,14 @@ export class GameView {
     this.drawCritters(alpha);
     this.layer.scale.set(this.zoom);
     this.layer.position.set(-this.camX * this.zoom, -this.camY * this.zoom);
+    this.backdrop?.update({
+      x: this.camX,
+      y: this.camY,
+      zoom: this.zoom,
+      maxY: Math.max(0, this.level.height - this.app.screen.height / this.zoom),
+      screenW: this.app.screen.width,
+      screenH: this.app.screen.height,
+    });
   }
 
   private feedPlayback(): void {
@@ -120,19 +137,6 @@ export class GameView {
   }
 
   // ---- drawing ----------------------------------------------------------------
-
-  private drawBackdrop(): void {
-    const g = this.backdrop.clear();
-    const { width, height } = this.level;
-    const bands = 8;
-    for (let i = 0; i < bands; i++) {
-      const t = i / (bands - 1);
-      const r = Math.round(40 - 18 * t);
-      const gg = Math.round(72 - 34 * t);
-      const b = Math.round(58 - 26 * t);
-      g.rect(0, (height * i) / bands, width, height / bands + 1).fill((r << 16) | (gg << 8) | b);
-    }
-  }
 
   private drawObjects(): void {
     const g = this.objectsGfx.clear();

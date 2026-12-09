@@ -1,0 +1,65 @@
+{
+  "source": "critter-props.png",
+  "pieces": {
+    "pickaxe": {
+      "w": 379,
+      "h": 410,
+      "sheetX": 93,
+      "sheetY": 101
+    },
+    "hammer": {
+      "w": 207,
+      "h": 403,
+      "sheetX": 554,
+      "sheetY": 107
+    },
+    "umbrella-open": {
+      "w": 632,
+      "h": 610,
+      "sheetX": 836,
+      "sheetY": 82
+    },
+    "umbrella-closing": {
+      "w": 380,
+      "h": 595,
+      "sheetX": 1509,
+      "sheetY": 82
+    },
+    "plank": {
+      "w": 709,
+      "h": 119,
+      "sheetX": 112,
+      "sheetY": 576
+    },
+    "bomb": {
+      "w": 248,
+      "h": 289,
+      "sheetX": 143,
+      "sheetY": 747
+    },
+    "spark": {
+      "w": 245,
+      "h": 236,
+      "sheetX": 485,
+      "sheetY": 787
+    },
+    "stop-badge": {
+      "w": 203,
+      "h": 330,
+      "sheetX": 863,
+      "sheetY": 723
+    },
+    "harness": {
+      "w": 303,
+      "h": 440,
+      "sheetX": 1202,
+      "sheetY": 611
+    },
+    "climbing-pick": {
+      "w": 313,
+      "h": 330,
+      "sheetX": 1592,
+      "sheetY": 726
+    }
+  }
+}

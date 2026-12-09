@@ -7,7 +7,7 @@ import { LEVELS, SOLUTIONS } from './sim/levels';
 const view = await GameView.create(document.getElementById('game')!);
 
 function start(level: LevelDef, replay?: Replay): void {
-  view.load(level, replay);
+  void view.load(level, replay);
   const url = new URL(location.href);
   url.searchParams.set('level', level.id);
   history.replaceState(null, '', url);
