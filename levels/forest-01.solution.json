@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "level": "forest-01",
+  "commands": [
+    {
+      "tick": 56,
+      "type": "assign",
+      "critter": 1,
+      "skill": "digger"
+    },
+    {
+      "tick": 141,
+      "type": "assign",
+      "critter": 2,
+      "skill": "digger"
+    }
+  ]
+}

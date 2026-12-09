@@ -1,0 +1,29 @@
+{
+  "id": "forest-01",
+  "name": "Down the Burrow",
+  "world": "forest",
+  "tier": "sprout",
+  "width": 1600,
+  "height": 640,
+  "seed": 1,
+  "total": 10,
+  "required": 8,
+  "releaseRate": 50,
+  "timeLimit": 180,
+  "skills": { "digger": 2 },
+  "terrain": [
+    { "op": "rect", "mat": "steel", "x": 0, "y": 0, "w": 24, "h": 520 },
+    { "op": "rect", "mat": "steel", "x": 1576, "y": 0, "w": 24, "h": 520 },
+    { "op": "rect", "mat": "rock", "x": 0, "y": 480, "w": 1600, "h": 160 },
+    { "op": "ellipse", "mat": "rock", "cx": 900, "cy": 488, "rx": 120, "ry": 18 },
+    { "op": "rect", "mat": "soil", "x": 150, "y": 380, "w": 400, "h": 30 },
+    { "op": "ellipse", "mat": "soil", "cx": 350, "cy": 412, "rx": 190, "ry": 14 },
+    { "op": "rect", "mat": "rock", "x": 150, "y": 320, "w": 22, "h": 60 },
+    { "op": "rect", "mat": "rock", "x": 528, "y": 320, "w": 22, "h": 60 }
+  ],
+  "objects": [
+    { "type": "entrance", "x": 350, "y": 330 },
+    { "type": "exit", "x": 1400, "y": 452, "w": 24, "h": 28 }
+  ],
+  "camera": { "x": 0, "y": 160 }
+}

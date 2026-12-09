@@ -1,0 +1,26 @@
+{
+  "id": "forest-02",
+  "name": "Mossy Wall",
+  "world": "forest",
+  "tier": "sprout",
+  "width": 2000,
+  "height": 640,
+  "seed": 2,
+  "total": 20,
+  "required": 18,
+  "releaseRate": 40,
+  "timeLimit": 300,
+  "skills": { "basher": 1, "builder": 1 },
+  "terrain": [
+    { "op": "rect", "mat": "steel", "x": 0, "y": 0, "w": 24, "h": 520 },
+    { "op": "rect", "mat": "steel", "x": 1976, "y": 0, "w": 24, "h": 520 },
+    { "op": "rect", "mat": "rock", "x": 0, "y": 440, "w": 2000, "h": 200 },
+    { "op": "poly", "mat": "rock", "points": [[780, 440], [800, 300], [850, 280], [880, 320], [880, 440]] },
+    { "op": "rect", "mat": "soil", "x": 1300, "y": 420, "w": 676, "h": 20 }
+  ],
+  "objects": [
+    { "type": "entrance", "x": 200, "y": 380 },
+    { "type": "exit", "x": 1700, "y": 392, "w": 24, "h": 28 }
+  ],
+  "camera": { "x": 0, "y": 120 }
+}
