@@ -58,16 +58,19 @@ interface Prop {
 const TAU = Math.PI * 2;
 const s = Math.sin;
 /**
- * Prop rotation is relative to the forearm. A prop drawn upright (handle down)
- * with rot 180 continues straight out of the fist along the forearm; 90 points
- * it forward when the arm hangs down.
+ * Held props are drawn upright (head up, handle down) and `grip` is where the
+ * fist closes on the handle. Their rotation is relative to the arm: at 90 the
+ * handle leaves the fist at a right angle, pointing forward when the arm hangs
+ * and straight up when the arm points forward, as in a real fist grip. Swings
+ * flex the wrist a little past that (up to ~140) at the moment of impact.
  */
-const PICKAXE: Prop = { frame: 'props/pickaxe', grip: [190, 365], rot: 0, scale: 1.05 };
-const HAMMER: Prop = { frame: 'props/hammer', grip: [118, 360], rot: 0, scale: 0.6 };
+const PICKAXE: Prop = { frame: 'props/pickaxe', grip: [190, 345], rot: 90, scale: 1.05 };
+const HAMMER: Prop = { frame: 'props/hammer', grip: [104, 340], rot: 90, scale: 0.8 };
 const UMBRELLA: Prop = { frame: 'props/umbrella-open', grip: [318, 520], rot: 0, scale: 1.15 };
 const BOMB: Prop = { frame: 'props/bomb', grip: [118, 190], rot: 0, scale: 0.7 };
 const BADGE: Prop = { frame: 'props/stop-badge', grip: [105, 100], rot: 0, scale: 0.55 };
-const ICE_PICK: Prop = { frame: 'props/climbing-pick', grip: [120, 250], rot: -40, scale: 0.55 };
+/** Drawn leaning ~40° clockwise on its sheet, so its rotations come out ~40° more forward than the others'. */
+const ICE_PICK: Prop = { frame: 'props/climbing-pick', grip: [120, 250], rot: 0, scale: 0.7 };
 
 function base(): Pose {
   return {
@@ -142,9 +145,10 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
   },
   float(p, t) {
     const sway = s(t * 0.08);
-    p.rot.armUpperNear = -168;
-    p.rot.armLowerNear = 8;
-    p.hand = { ...UMBRELLA, rot: 172 + 6 * sway };
+    // Forearm forward and a little up, shaft straight up out of the fist.
+    p.rot.armUpperNear = -100;
+    p.rot.armLowerNear = 0;
+    p.hand = { ...UMBRELLA, rot: 100 + 6 * sway };
     p.rot.armUpperFar = 20 + 8 * sway;
     p.rot.legUpperNear = -12 + 8 * s(t * 0.1);
     p.rot.legLowerNear = 20;
@@ -156,16 +160,18 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
   climb(p, t) {
     const a = ((t / 24) % 1) * TAU;
     p.lean = 6;
-    p.rot.armUpperNear = -150 + 22 * s(a);
-    p.rot.armLowerNear = -10;
-    p.rot.armUpperFar = -150 - 22 * s(a);
-    p.rot.armLowerFar = -10;
+    // Paws on the wall ahead, alternating pulls (the head is too big for arms to reach over it).
+    p.rot.armUpperNear = -100 + 15 * s(a);
+    p.rot.armLowerNear = 0;
+    p.rot.armUpperFar = -100 - 15 * s(a);
+    p.rot.armLowerFar = 0;
     p.rot.legUpperNear = -55 + 25 * s(a + Math.PI);
     p.rot.legLowerNear = 70;
     p.rot.legUpperFar = -55 - 25 * s(a + Math.PI);
     p.rot.legLowerFar = 70;
     p.off.body = [-60, 0];
-    p.hand = ICE_PICK;
+    // Pick held at a right angle to the arm, head up against the wall.
+    p.hand = { ...ICE_PICK, rot: 100 };
     p.face = 'determined';
   },
   hoist(p, t) {
@@ -197,9 +203,11 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     const k = strike(ph, 0.5);
     p.lean = 10;
     // Wind up beside the head, not across the face (the near arm draws over the head).
-    p.rot.armUpperNear = -75 + 55 * k;
-    p.rot.armLowerNear = -5 + 5 * k;
-    p.hand = { ...HAMMER, rot: 40 + 60 * k };
+    // Low swing in front of the body, down onto the plank.
+    // The near arm crosses the face in this 3/4 view, so the hammer tips forward, away from it.
+    p.rot.armUpperNear = -78 + 62 * k;
+    p.rot.armLowerNear = 0;
+    p.hand = { ...HAMMER, rot: 120 + 30 * k };
     p.rot.armUpperFar = -30;
     p.rot.armLowerFar = -20;
     p.rot.legUpperNear = -24;
@@ -234,9 +242,9 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     const ph = (t % C.MINE_PERIOD) / C.MINE_PERIOD;
     const k = strike(ph, 0.03);
     p.lean = 12 + 10 * k;
-    p.rot.armUpperNear = -195 + 140 * k;
-    p.rot.armLowerNear = -25 + 5 * k;
-    p.hand = { ...PICKAXE, rot: 150 + 55 * k };
+    p.rot.armUpperNear = -185 + 165 * k;
+    p.rot.armLowerNear = 0;
+    p.hand = { ...PICKAXE, rot: 85 + 55 * k };
     p.twoHanded = true;
     p.rot.legUpperNear = -30;
     p.rot.legLowerNear = 30;
@@ -249,9 +257,9 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     const ph = (t % (C.DIG_PERIOD * 2)) / (C.DIG_PERIOD * 2);
     const k = strike(ph, 0.05);
     p.lean = 10 + 12 * k;
-    p.rot.armUpperNear = -185 + 150 * k;
-    p.rot.armLowerNear = -20 + 10 * k;
-    p.hand = { ...PICKAXE, rot: 150 + 70 * k };
+    p.rot.armUpperNear = -180 + 180 * k;
+    p.rot.armLowerNear = 0;
+    p.hand = { ...PICKAXE, rot: 80 + 70 * k };
     p.twoHanded = true;
     p.rot.legUpperNear = -20;
     p.rot.legLowerNear = 40;

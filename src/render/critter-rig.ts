@@ -270,7 +270,14 @@ export class CritterRig {
     if (!s) {
       s = new Sprite();
       this.props.set(at, s);
-      this.bone(at).node.addChild(s);
+      const node = this.bone(at).node;
+      if (at === 'handNear' || at === 'handFar') {
+        // Behind the arm, so the paw closes over the handle. Hand joints never move off their rest spot.
+        s.position.copyFrom(node.position);
+        node.parent!.addChildAt(s, 0);
+      } else {
+        node.addChild(s);
+      }
     }
     s.visible = true;
     const [w, h] = applyFrame(s, frame, scale);
