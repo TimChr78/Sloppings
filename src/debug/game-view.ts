@@ -4,11 +4,13 @@ import type { Critter } from '../sim/critter';
 import type { Command, CommandInput, LevelDef, Replay, Skill } from '../sim/level';
 import { World } from '../sim/world';
 import { Backdrop } from '../render/backdrop';
+import { poseCritter } from '../render/critter-anims';
+import { CritterRig, loadCritterAtlas, RIG_HEIGHT, setCritterDetail } from '../render/critter-rig';
 import { TerrainRenderer } from '../render/terrain-renderer';
 import { worldStyle } from '../render/world-styles';
 
 /** Critter height on screen at default zoom, in CSS px, on a 1080 px tall viewport. */
-const CRITTER_PX_AT_1080 = 60;
+const CRITTER_PX_AT_1080 = 80;
 const MIN_ZOOM_FACTOR = 0.5;
 const MAX_ZOOM_FACTOR = 2.5;
 const MAX_STEPS_PER_FRAME = 16;
@@ -17,7 +19,7 @@ export type Speed = 1 | 2 | 4;
 
 /**
  * Debug game view: runs the fixed-tick loop, draws terrain, objects and
- * placeholder critters, and turns pointer input into commands.
+ * rigged critters, and turns pointer input into commands.
  */
 export class GameView {
   world!: World;
@@ -31,7 +33,11 @@ export class GameView {
 
   private readonly layer = new Container();
   private readonly objectsGfx = new Graphics();
+  /** Hover rings, drawn over the critters. */
   private readonly crittersGfx = new Graphics();
+  private readonly crittersLayer = new Container();
+  /** One puppet per live critter, by critter id. */
+  private readonly rigs = new Map<number, CritterRig>();
   private terrainView: TerrainRenderer | null = null;
   private backdrop: Backdrop | null = null;
   private loadToken = 0;
@@ -67,7 +73,7 @@ export class GameView {
 
   async load(level: LevelDef, replay?: Replay): Promise<void> {
     const token = ++this.loadToken;
-    const style = await worldStyle(level.world);
+    const [style] = await Promise.all([worldStyle(level.world), loadCritterAtlas()]);
     if (token !== this.loadToken) return; // a newer load started meanwhile
     this.level = level;
     this.world = new World(level);
@@ -75,12 +81,14 @@ export class GameView {
     this.acc = 0;
     this.paused = false;
     this.layer.removeChildren();
+    for (const r of this.rigs.values()) r.root.destroy({ children: true });
+    this.rigs.clear();
     this.terrainView?.destroy();
     this.terrainView = new TerrainRenderer(this.world.terrain, style);
     this.backdrop?.destroy();
     this.backdrop = new Backdrop(style.backdrop);
     this.app.stage.addChildAt(this.backdrop.container, 0);
-    this.layer.addChild(this.terrainView.container, this.objectsGfx, this.crittersGfx);
+    this.layer.addChild(this.terrainView.container, this.objectsGfx, this.crittersLayer, this.crittersGfx);
     this.zoom = this.defaultZoom();
     this.camX = level.camera?.x ?? 0;
     this.camY = level.camera?.y ?? 0;
@@ -169,33 +177,32 @@ export class GameView {
     }
   }
 
-  /** Placeholder critter: tan body, coral vest, ochre beanie. Replaced by the rigged critter in Phase 2. */
+  /** Poses each critter's rig at its interpolated position; rigs are created and dropped with their critters. */
   private drawCritters(alpha: number): void {
     const g = this.crittersGfx.clear();
+    setCritterDetail((this.zoom * this.app.renderer.resolution * BODY_H) / RIG_HEIGHT);
+    const seen = new Set<number>();
     for (const c of this.world.critters) {
       if (!c.alive) continue;
+      seen.add(c.id);
+      let rig = this.rigs.get(c.id);
+      if (!rig) {
+        rig = new CritterRig();
+        this.rigs.set(c.id, rig);
+        this.crittersLayer.addChild(rig.root);
+      }
       const x = c.prevX + (c.x - c.prevX) * alpha;
       const y = c.prevY + (c.y - c.prevY) * alpha;
-      const top = y - BODY_H;
-      const fade = c.state === 'exiting' || c.state === 'splat' || c.state === 'drown' || c.state === 'burn' ? 0.5 : 1;
+      rig.root.position.set(x, y);
+      poseCritter(rig, { state: c.state, t: c.age + alpha, seed: c.id, fuse: c.fuse, climber: c.climber }, c.dir);
       if (c === this.hovered) {
         g.ellipse(x, y, BODY_HALF_W + 7, 4).stroke({ width: 1.5, color: 0x5ff0ff });
       }
-      if (c.state === 'float') {
-        g.arc(x, top - 6, 11, Math.PI, 0).fill(0xf2a08a);
-        g.moveTo(x, top - 6).lineTo(x, top + 4).stroke({ width: 1, color: 0x5a3a20 });
-      }
-      g.ellipse(x, y - 3, BODY_HALF_W, 3).fill({ color: 0x4a2f1c, alpha: fade }); // boots
-      g.roundRect(x - BODY_HALF_W - 1, top + 11, (BODY_HALF_W + 1) * 2, 11, 4).fill({ color: 0xe86a4e, alpha: fade }); // vest
-      g.circle(x, top + 7, 7).fill({ color: 0xd9b48a, alpha: fade }); // head
-      g.roundRect(x - 7, top - 1, 14, 6, 3).fill({ color: 0xe0a03a, alpha: fade }); // beanie
-      g.circle(x + c.dir * 4, top + 7, 1.3).fill(0x2a1a10); // eye shows facing
-      if (c.state === 'block') g.rect(x - 11, top + 12, 22, 3).fill(0xffffff);
-      if (c.fuse > 0) {
-        g.circle(x, top - 8, 3).fill(0x222222);
-        g.circle(x + 2, top - 11, 1.5).fill(0xffd040);
-      }
-      if (c.climber) g.circle(x - c.dir * 7, top + 14, 1.5).fill(0x8fe08f);
+    }
+    for (const [id, rig] of this.rigs) {
+      if (seen.has(id)) continue;
+      rig.root.destroy({ children: true });
+      this.rigs.delete(id);
     }
   }
 

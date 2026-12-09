@@ -27,6 +27,8 @@ try {
   await page.waitForTimeout(3000);
   await page.screenshot({ path: `${out}/start.png` });
   await page.click('text=▶ Solution');
+  await page.waitForTimeout(9000);
+  await page.screenshot({ path: `${out}/mid.png` });
   await page.keyboard.press('f');
   await page.keyboard.press('f');
   await page.waitForSelector('.banner.show h2', { timeout: 60_000 });

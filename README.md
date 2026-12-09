@@ -40,6 +40,10 @@ npm run solutions  # re-record level solutions from the scripted policies
 | `F` | speed 1× / 2× / 4× |
 | `+` / `-` | release rate |
 | `N` twice | nuke |
+
+Animation preview: open `/?rig` for every critter state side by side
+(`&t=12` freezes time, `&dir=left` flips facing, `&rest` shows the rest pose
+with joints labelled).
 | `R` | restart |
 
 ## Game-logic rules of thumb

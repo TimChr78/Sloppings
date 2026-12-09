@@ -8,19 +8,83 @@ as in the **File** line, and tick them off.
 
 | # | Asset | State |
 | --- | --- | --- |
-| 1 | Critter parts | ✅ received 2000×1125; in game pipeline (`public/assets/critter/parts/`) |
-| 2 | Critter faces | ✅ received; note: head is 3/4 view, faces are one-eye sets, composed into two eyes at rig time |
-| 3 | Critter props | ✅ received |
-| 4 | Forest rock | ✅ received 2000², seams blended by pipeline; 2048²+ wanted later |
+| 1 | Critter parts | ✅ received 2000×1125; packed into `public/assets/critter/critter.png`. Head redo wanted: R1 |
+| 2 | Critter faces | ✅ received; works, but faked: one eye per expression is used twice. Redo wanted: R2 |
+| 3 | Critter props | ✅ received; umbrella and STOP badge were cropped by hand. Redo wanted: R3 |
+| 4 | Forest rock | ✅ received 2000², seams blended by pipeline. Optional redo: R5 |
 | 5 | Forest soil | ✅ received 2000², seams blended by pipeline |
 | 6 | Grass lip strip | ✅ received 2000×500 |
 | 7 | Hanging roots strip | ✅ received 2000×500 |
 | 8 | Forest backdrop far | ✅ received 2000×1125; blended seamless, parallax layer |
 | 9 | Forest backdrop mid | ✅ received 2000×1125 with transparency; parallax layer |
 | 10–17 | | waiting |
+| 18 | Forest steel | waiting (new; the game uses a placeholder) |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.
 Lower resolutions than the specs below are fine for now; the pipeline accepts any size.
+
+## Redo list
+
+These work in the game today, but each needed a workaround or falls short of its brief. Same rules as
+below. Highest value first.
+
+### R1. Critter head (replaces piece 1 of #1)
+
+**File:** `critter-head.png`, at least 1024×1024, transparent.
+
+**What was wrong:** the delivered head has no nose (the game cuts one out of the faces reference and
+feathers it in, so it shows a soft patch of mismatched fur around it).
+
+**Content:** the same head as delivered in #1, at the **same 3/4 angle, size and fur**, so the
+delivered beanie, ears and body still fit. Unlike the first brief, keep it 3/4 view, matching what was
+delivered, not side profile. Include the **muzzle, nose and cheek blush**. The eye, brow and mouth
+areas are **plain fur**: no eyes, brows, eyelids, lashes or mouth line. No beanie, no ears. Send a
+second copy with the neutral face from R2 on it, as an alignment reference.
+
+### R2. Critter faces, two-eye set (replaces #2)
+
+**File:** `critter-faces.png`, at least 2048×1536, transparent.
+
+**What was wrong:** the head is 3/4 view, so both eyes show, but each expression came with one eye. The
+game draws that one eye twice (squashed for the far side), which looks slightly off. Eye and mouth were
+also drawn as one piece, so the game had to cut them apart by guesswork.
+
+**Content:** for each of the 6 expressions in #2 (neutral, happy, determined, surprised, scared, pain),
+three **separate** pieces, each with ≥ 40 px of clear space around it:
+
+1. **Near eye** with its brow (the eye closer to the camera, larger).
+2. **Far eye** with its brow (narrower, foreshortened by the 3/4 turn).
+3. **Mouth.**
+
+Lay them out as a grid: **one row per expression**, in the order above, the three pieces in columns
+near eye, far eye, mouth. Same scale as R1, drawn to fit R1's head. Plus one reference image of R1's head
+wearing each expression (6 small heads are fine) so I can place the pieces.
+
+### R3. Critter props spacing (replaces #3)
+
+**File:** `critter-props.png`, as in #3.
+
+**What was wrong:** the open umbrella and the STOP badge touched neighbouring props, so pieces of the
+neighbours were cut into them and had to be cleaned out.
+
+**Content:** the same 10 props as #3 (redraw is fine, or re-lay out the delivered ones), with
+**≥ 60 px of empty transparency around every prop** and nothing overlapping. The open umbrella needs
+the most room: put it in its own corner.
+
+### R4. Critter parts at full size (optional)
+
+**File:** `critter-parts.png`, at least 2048×2048 (delivered: 2000×1125).
+
+Only if it comes cheap: the same parts at higher resolution, ≥ 40 px apart. Also note: the delivered
+"forearm" pieces (7, 9) are whole arms, shoulder to paw, so the game uses them as rigid one-piece arms
+and ignores the upper-arm pieces (6, 8). That works; for bendable elbows a redo would need 7 and 9 drawn
+as **elbow to fingertips only**. The game currently shows
+the critter small, so this matters mainly for close zoom and 4K.
+
+### R5. Forest rock at full size (optional)
+
+**File:** `forest-rock.png`, 2048×2048 or larger (delivered: 2000×2000). It is fine as is; a larger
+version reduces visible repeats on 4K screens.
 
 ## Rules for every asset
 
@@ -251,6 +315,16 @@ glass, between the two HUD mockups.
 - `button-round.png`, `button-round-pressed.png`: round brass button, 192×192.
 - Icons, 128×128, single colour (cream `#F3E6C8`) on transparency: pause, play, fast-forward, nuke,
   restart, levels/map, close, plus, minus, clock.
+
+## 18. Forest steel
+
+**File:** `forest-steel.png`, 1024×1024, **seamless in both directions**, no alpha.
+
+**Content:** the indestructible material: riveted iron plates set into the forest, weathered, with a
+little moss and rust at the seams, in keeping with the brass-and-leather explorer look. It must read
+at a glance as **"can't dig this"**, clearly different from rock (#4): darker, cooler, man-made
+straight edges. Even lighting, no vignette, no edges. The plates should tile at a size where 3–4 plates
+fit across the image.
 
 ---
 

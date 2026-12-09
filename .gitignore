@@ -6,3 +6,4 @@ art/incoming/
 smoke-out/
 art/source/
 .venv/
+__pycache__/
