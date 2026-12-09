@@ -75,7 +75,10 @@ the most room: put it in its own corner.
 
 **File:** `critter-parts.png`, at least 2048×2048 (delivered: 2000×1125).
 
-Only if it comes cheap: the same parts at higher resolution, ≥ 40 px apart. The game currently shows
+Only if it comes cheap: the same parts at higher resolution, ≥ 40 px apart. Also note: the delivered
+"forearm" pieces (7, 9) are whole arms, shoulder to paw, so the game uses them as rigid one-piece arms
+and ignores the upper-arm pieces (6, 8). That works; for bendable elbows a redo would need 7 and 9 drawn
+as **elbow to fingertips only**. The game currently shows
 the critter small, so this matters mainly for close zoom and 4K.
 
 ### R5. Forest rock at full size (optional)

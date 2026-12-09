@@ -181,10 +181,11 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
   },
   block(p, t) {
     const b = s(t * 0.12);
-    p.rot.armUpperNear = -82 + 3 * b;
-    p.rot.armLowerNear = -14;
-    p.rot.armUpperFar = 78 - 3 * b;
-    p.rot.armLowerFar = 14;
+    // Arms spread: near arm out behind, far arm out in front (the 3/4 view puts "forward" across the chest).
+    p.rot.armUpperNear = 70 - 3 * b;
+    p.rot.armLowerNear = 0;
+    p.rot.armUpperFar = -75 + 3 * b;
+    p.rot.armLowerFar = 0;
     p.rot.legUpperNear = -10;
     p.rot.legUpperFar = 10;
     p.off.body = [0, 4 * b];
@@ -196,9 +197,9 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     const k = strike(ph, 0.5);
     p.lean = 10;
     // Wind up beside the head, not across the face (the near arm draws over the head).
-    p.rot.armUpperNear = -88 + 68 * k;
-    p.rot.armLowerNear = -40 + 25 * k;
-    p.hand = { ...HAMMER, rot: -70 + 20 * k };
+    p.rot.armUpperNear = -75 + 55 * k;
+    p.rot.armLowerNear = -5 + 5 * k;
+    p.hand = { ...HAMMER, rot: 40 + 60 * k };
     p.rot.armUpperFar = -30;
     p.rot.armLowerFar = -20;
     p.rot.legUpperNear = -24;
@@ -210,10 +211,10 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
   },
   shrug(p, t) {
     const k = Math.min(1, t / 6);
-    p.rot.armUpperNear = -55 * k;
-    p.rot.armLowerNear = -70 * k;
-    p.rot.armUpperFar = 55 * k;
-    p.rot.armLowerFar = 70 * k;
+    p.rot.armUpperNear = -35 * k;
+    p.rot.armLowerNear = -25 * k;
+    p.rot.armUpperFar = 35 * k;
+    p.rot.armLowerFar = 25 * k;
     p.rot.head = 8 * k;
     p.face = 'surprised';
   },
@@ -310,6 +311,14 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
   },
 };
 
+/**
+ * Each arm is one rigid whole-arm sprite drawn with the elbow already bent, so
+ * at rotation 0 the paw points this many degrees forward of straight down.
+ * Poses are written as if a straight arm hangs at 0; this cancels the drawn
+ * bend (and props in the hand are turned back by the same amount).
+ */
+const ARM_BEND: Partial<Record<BoneName, number>> = { armLowerNear: 22, armLowerFar: 31 };
+
 const ALL_BONES: BoneName[] = [
   'body',
   'torso',
@@ -352,7 +361,7 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
 
   for (const name of ALL_BONES) {
     const b = rig.bone(name);
-    b.node.rotation = ((p.rot[name] ?? 0) * Math.PI) / 180;
+    b.node.rotation = (((p.rot[name] ?? 0) + (ARM_BEND[name] ?? 0)) * Math.PI) / 180;
     const o = p.off[name];
     b.node.position.set(b.restX + (o ? o[0] : 0), b.restY + (o ? o[1] : 0));
   }
@@ -371,9 +380,10 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
     b.node.scale.set(b.restSX, b.restSY * p.eyes);
   }
 
-  const prop = (at: BoneName, pr: Prop | null) => rig.setProp(at, pr?.frame ?? null, pr?.grip, pr?.rot ?? 0, pr?.scale ?? 1);
-  prop('handNear', p.hand);
-  prop('handFar', p.handFar);
+  const prop = (at: BoneName, pr: Prop | null, unbend = 0) =>
+    rig.setProp(at, pr?.frame ?? null, pr?.grip, (pr?.rot ?? 0) - unbend, pr?.scale ?? 1);
+  prop('handNear', p.hand, ARM_BEND.armLowerNear);
+  prop('handFar', p.handFar, ARM_BEND.armLowerFar);
   prop('chest', p.chest);
   prop('overhead', p.overhead);
 }

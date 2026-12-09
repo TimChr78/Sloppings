@@ -65,7 +65,7 @@ export async function rigPreview(parent: HTMLElement): Promise<void> {
       [['armUpperFar', 'armLowerFar'], 0x6080ff],
       [['legUpperNear', 'legLowerNear', 'legUpperFar', 'legLowerFar'], 0x60ff60],
     ];
-    for (const it of items) for (const [names, c] of colours) for (const n of names) it.rig.bone(n).sprite!.tint = c;
+    for (const it of items) for (const [names, c] of colours) for (const n of names) { const sp = it.rig.bone(n).sprite; if (sp) sp.tint = c; }
   }
   let t = 0;
   app.ticker.add((tk) => {

@@ -54,11 +54,12 @@ const SKELETON: BoneDef = {
   at: [0, -328],
   children: [
     {
+      // The "arm-lower" pieces are whole arms (shoulder to paw, elbow drawn in), so each arm is one
+      // rigid sprite; the upper-arm pieces are unused. armUpper* is a bare shoulder joint, so poses
+      // can still split a swing between shoulder and "elbow" rotation (they simply add up).
       name: 'armUpperFar',
-      frame: 'parts/arm-upper-far',
-      pivot: [78, 32],
-      at: [262, 118],
-      children: ['self', { name: 'armLowerFar', frame: 'parts/arm-lower-far', pivot: [52, 34], at: [80, 192], children: ['self', { name: 'handFar', at: [168, 248] }] }],
+      at: [262, 112],
+      children: [{ name: 'armLowerFar', frame: 'parts/arm-lower-far', pivot: [52, 45], at: [0, 0], children: ['self', { name: 'handFar', at: [176, 250] }] }],
     },
     {
       name: 'legUpperFar',
@@ -101,10 +102,8 @@ const SKELETON: BoneDef = {
     },
     {
       name: 'armUpperNear',
-      frame: 'parts/arm-upper-near',
-      pivot: [80, 34],
-      at: [96, 128],
-      children: ['self', { name: 'armLowerNear', frame: 'parts/arm-lower-near', pivot: [56, 36], at: [82, 196], children: ['self', { name: 'handNear', at: [150, 252] }] }],
+      at: [82, 112],
+      children: [{ name: 'armLowerNear', frame: 'parts/arm-lower-near', pivot: [66, 45], at: [0, 0], children: ['self', { name: 'handNear', at: [152, 252] }] }],
     },
   ],
 };
