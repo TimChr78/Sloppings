@@ -1,6 +1,8 @@
 import { TICK_RATE } from '../sim/constants';
 import { SKILLS, type LevelDef, type Replay, type Skill } from '../sim/level';
+import type { Progress } from '../sim/progress';
 import { makeReplay } from '../sim/replay';
+import type { World } from '../sim/world';
 import type { GameView, Speed } from './game-view';
 
 const LABELS: Record<Skill, string> = {
@@ -27,31 +29,45 @@ function hudImages(): void {
   }
 }
 
+/** Debug tools (level dropdown, solutions, replay export) show in dev builds or with `?dev`. */
+export const DEV_TOOLS = import.meta.env.DEV || new URL(location.href).searchParams.has('dev');
+
 /**
  * HUD as an HTML overlay (crisp at any DPI): wood-and-brass bars from the HUD
- * kit, skill cards with portraits, plus a small strip of debug tools.
+ * kit, skill cards with portraits, the level select and results panels, plus
+ * a small strip of debug tools.
  */
 export class Hud {
   private readonly top: HTMLElement;
   private readonly skillButtons = new Map<Skill, HTMLButtonElement>();
   private readonly banner: HTMLElement;
+  private readonly results: HTMLElement;
+  private readonly menu: HTMLElement;
   private nukeArmedAt = 0;
+  /** The attempt the results panel was last filled for, so each attempt is recorded once. */
+  private resultFor: World | null = null;
+  /** Whether the game was paused before the level select opened over it. */
+  private pausedBeforeMenu = false;
+  /** What Enter does on the results panel. */
+  private primary: (() => void) | null = null;
 
   constructor(
     root: HTMLElement,
     private readonly view: GameView,
     private readonly levels: LevelDef[],
     private readonly solutions: Record<string, Replay>,
-    private readonly start: (level: LevelDef, replay?: Replay) => void,
+    private readonly progress: Progress,
+    private readonly start: (level: LevelDef, replay?: Replay) => Promise<void>,
   ) {
     hudImages();
     const portraits = `${import.meta.env.BASE_URL}assets/hud/portrait-`;
     this.top = el('div', 'hud-top');
     this.top.innerHTML = `
-      <div class="plaque left"><span class="tier"></span><span class="name"></span></div>
+      <button class="plaque left" title="Levels (Esc)"><span class="tier"></span><span class="name"></span></button>
       <div class="watch"><span class="time"></span></div>
       <div class="patch"><span class="stat"><label>Out</label><b class="out"></b></span><span class="stat"><label>Saved</label><b class="saved"></b></span></div>
       <div class="plaque right"><button class="rate-btn" data-rate="-1" title="Slower release (−)">−</button><span class="stat"><label>Rate</label><b class="rate"></b></span><button class="rate-btn" data-rate="1" title="Faster release (+)">+</button></div>`;
+    this.top.querySelector('.plaque.left')!.addEventListener('click', () => this.openMenu());
     this.top.querySelectorAll<HTMLButtonElement>('[data-rate]').forEach((b) =>
       b.addEventListener('click', () => this.rate(Number(b.dataset.rate) * 5)),
     );
@@ -90,7 +106,13 @@ export class Hud {
       button('⤓ Replay', 'Download this attempt as a replay', () => this.exportReplay()),
     );
     this.banner = el('div', 'banner');
-    root.append(this.top, bottom, debug, this.banner);
+    this.results = el('div', 'results');
+    this.results.setAttribute('role', 'dialog');
+    this.menu = el('div', 'menu');
+    this.menu.setAttribute('role', 'dialog');
+    this.menu.setAttribute('aria-label', 'Choose a level');
+    root.append(this.top, bottom, this.banner, this.results, this.menu);
+    if (DEV_TOOLS) root.append(debug);
     // Let the camera scroll the level clear of the bottom bar.
     new ResizeObserver(() => this.view.setBottomInset(window.innerHeight - bottom.getBoundingClientRect().top)).observe(bottom);
     this.picker = picker;
@@ -124,13 +146,83 @@ export class Hud {
     this.top.ownerDocument.querySelector('.round.pause')?.classList.toggle('on', v.paused);
     this.top.ownerDocument.querySelector('.round.speed')?.classList.toggle('on', v.speed > 1);
     const r = w.result;
-    this.banner.classList.toggle('show', !!r || v.paused);
-    if (r) {
-      this.banner.innerHTML = `<h2>${r.won ? 'Level complete' : r.timeUp ? 'Out of time' : 'Not enough saved'}</h2>
-        <p>Saved ${r.saved} of ${r.total}, needed ${r.required}.</p><p class="hint">R to retry</p>`;
-    } else if (v.paused) {
-      this.banner.innerHTML = '<h2>Paused</h2>';
-    }
+    if (r && this.resultFor !== w) this.showResults(w);
+    const menuOpen = this.menu.classList.contains('show');
+    this.results.classList.toggle('show', !!r && !menuOpen);
+    this.banner.classList.toggle('show', !r && v.paused && !menuOpen);
+    if (!r && v.paused) this.banner.innerHTML = '<h2>Paused</h2><p class="hint">Space to resume · Esc for levels</p>';
+  }
+
+  // ---- results and level select ---------------------------------------------
+
+  private showResults(w: World): void {
+    this.resultFor = w;
+    const r = w.result!;
+    const level = w.level;
+    const watching = !!this.view.playback;
+    const prevBest = this.progress.get(level.id)?.best;
+    const newBest = !watching && this.progress.record(level.id, r.saved, r.won);
+    const nextId = r.won && !watching ? this.progress.next(level.id) : null;
+    const next = nextId ? this.levels.find((l) => l.id === nextId) : undefined;
+    const title = watching ? 'Replay finished' : r.won ? 'Level complete!' : r.timeUp ? 'Out of time' : 'Not enough saved';
+    const best = watching
+      ? ''
+      : newBest && prevBest !== undefined
+        ? '<p class="best new">New best!</p>'
+        : prevBest !== undefined
+          ? `<p class="best">Best: ${Math.max(prevBest, r.saved)} saved</p>`
+          : '';
+    this.results.className = `results ${r.won ? 'won' : 'lost'}`;
+    this.results.innerHTML = `
+      <h2>${title}</h2>
+      <p class="score"><b>${r.saved}</b> of ${r.total} saved <span>· needed ${r.required}</span></p>
+      ${best}
+      <div class="actions"></div>`;
+    const actions = this.results.querySelector('.actions')!;
+    const retry = () => void this.start(level);
+    const levels = () => this.openMenu();
+    if (next) actions.append(panelButton(`Next: ${next.name}`, 'Enter', () => void this.start(next), 'primary'));
+    actions.append(panelButton('Retry', next ? 'R' : 'Enter', retry, next ? '' : 'primary'));
+    actions.append(panelButton('Levels', 'Esc', levels, ''));
+    this.primary = next ? () => void this.start(next) : retry;
+  }
+
+  openMenu(): void {
+    if (this.menu.classList.contains('show')) return;
+    this.pausedBeforeMenu = this.view.paused;
+    this.view.paused = true;
+    const current = this.view.world?.level.id;
+    this.menu.innerHTML = `
+      <div class="menu-panel">
+        <h1>Forest</h1>
+        <p class="sub">Choose a level</p>
+        <div class="level-grid"></div>
+      </div>`;
+    const grid = this.menu.querySelector('.level-grid')!;
+    this.levels.forEach((l, i) => {
+      const open = this.progress.unlocked(l.id);
+      const rec = this.progress.get(l.id);
+      const card = el('button', `level-card${open ? '' : ' locked'}${rec?.won ? ' won' : ''}${l.id === current ? ' current' : ''}`) as HTMLButtonElement;
+      card.disabled = !open;
+      const status = !open ? 'Locked' : rec ? `Best ${rec.best}/${l.total}${rec.won ? ' ✓' : ''}` : `Save ${l.required} of ${l.total}`;
+      card.innerHTML = `<span class="num">${open ? i + 1 : '🔒'}</span><span class="lname">${l.name}</span><span class="ltier">${l.tier}</span><span class="lstatus">${status}</span>`;
+      card.addEventListener('click', () => {
+        this.closeMenu(false);
+        void this.start(l);
+      });
+      grid.appendChild(card);
+    });
+    this.menu.classList.add('show');
+    this.update();
+    const focus = (grid.querySelector('.level-card.current:not(:disabled)') ?? grid.querySelector('.level-card:not(:disabled)')) as HTMLElement | null;
+    focus?.focus();
+  }
+
+  /** Closes the level select; `resume` puts the game back as it was (unpaused unless it was paused). */
+  private closeMenu(resume: boolean): void {
+    this.menu.classList.remove('show');
+    if (resume) this.view.paused = this.pausedBeforeMenu;
+    this.update();
   }
 
   private select(s: Skill): void {
@@ -185,6 +277,16 @@ export class Hud {
 
   private onKey(e: KeyboardEvent): void {
     if (e.target instanceof HTMLSelectElement) return;
+    if (this.menu.classList.contains('show')) {
+      // Arrow keys and Enter move through the cards as focused buttons; Esc goes back to the game.
+      if (e.key === 'Escape' && this.view.world) this.closeMenu(true);
+      return;
+    }
+    if (e.key === 'Escape') return this.openMenu();
+    if (this.view.world?.result && e.key === 'Enter') {
+      e.preventDefault();
+      return this.primary?.();
+    }
     const n = Number(e.key);
     if (n >= 1 && n <= 8) this.select(SKILLS[n - 1]);
     else if (e.key === ' ') (e.preventDefault(), this.togglePause());
@@ -200,6 +302,13 @@ function el(tag: string, cls: string): HTMLElement {
   const e = document.createElement(tag);
   e.className = cls;
   return e;
+}
+
+function panelButton(label: string, key: string, onClick: () => void, cls: string): HTMLButtonElement {
+  const b = el('button', `panel-btn ${cls}`.trim()) as HTMLButtonElement;
+  b.innerHTML = `<span>${label}</span><kbd>${key}</kbd>`;
+  b.addEventListener('click', onClick);
+  return b;
 }
 
 function roundButton(html: string, title: string, onClick: () => void, cls: string): HTMLButtonElement {
