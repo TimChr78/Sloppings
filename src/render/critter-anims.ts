@@ -355,7 +355,28 @@ const ALL_BONES: BoneName[] = [
   'legLowerNear',
   'legUpperFar',
   'legLowerFar',
+  'footNear',
+  'footFar',
+  'handNear',
+  'handFar',
 ];
+
+/**
+ * How much the feet keep their soles flat on the ground (0 = they turn with the shin). Walking
+ * keeps some roll, so the step still lifts off the heel; in the air the feet just hang.
+ */
+const FOOT_PLANT: Partial<Record<CritterState, number>> = {
+  walk: 0.6,
+  bash: 0.6,
+  burn: 0.5,
+  block: 1,
+  build: 1,
+  shrug: 1,
+  mine: 1,
+  dig: 1,
+  ohno: 1,
+  exiting: 1,
+};
 
 /**
  * Poses `rig` for the given critter state. `dir` flips it to face left;
@@ -385,6 +406,18 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
   // The crown of the beanie trails the head a beat behind.
   p.rot.beanieCrown = (p.rot.beanieCrown ?? 0) - 0.7 * (p.rot.head ?? 0) + 1.5 * s(time * 0.09);
 
+  // Feet: undo the leg's rotation (and the lean) so the soles stay on the ground.
+  const plant = FOOT_PLANT[input.state] ?? 0;
+  const deg = (r: number) => (r * 180) / Math.PI;
+  for (const [foot, upper, lower] of [
+    ['footNear', 'legUpperNear', 'legLowerNear'],
+    ['footFar', 'legUpperFar', 'legLowerFar'],
+  ] as const) {
+    if (p.rot[foot] !== undefined || plant === 0) continue;
+    const leg = (p.rot[upper] ?? 0) + (p.rot[lower] ?? 0) + deg(rig.bone(upper).restRot + rig.bone(lower).restRot);
+    p.rot[foot] = -plant * (leg + p.lean);
+  }
+
   for (const name of ALL_BONES) {
     const b = rig.bone(name);
     b.node.rotation = b.restRot + (((p.rot[name] ?? 0) + (ARM_BEND[name] ?? 0)) * Math.PI) / 180;
@@ -406,8 +439,8 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
 
   const prop = (at: BoneName, pr: Prop | null, unbend = 0) =>
     rig.setProp(at, pr?.frame ?? null, pr?.grip, (pr?.rot ?? 0) - unbend, pr?.scale ?? 1, pr?.front ?? false);
-  prop('handNear', p.hand, ARM_BEND.armLowerNear);
-  prop('handFar', p.handFar, ARM_BEND.armLowerFar);
+  prop('gripNear', p.hand, ARM_BEND.armLowerNear);
+  prop('gripFar', p.handFar, ARM_BEND.armLowerFar);
   prop('chest', p.chest);
   prop('overhead', p.overhead);
 }
