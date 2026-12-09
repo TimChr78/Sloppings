@@ -30,7 +30,7 @@ as in the **File** line, and tick them off.
 | 20 | Burning | ✅ received; flames, embers, smoke and soot are used. The sooty critter frames are off-model, so the rigged critter is tinted to soot under the flames |
 | 21 | Drowning | ✅ received (unrequested); the water column, drops, bubbles and ripples are used, the critter frames are off-model |
 | 22 | Forest water | ✅ received 2000×500 (opaque body, art repeats every 1000 px); one period is cut and its wrap cross-faded by the pipeline, the body made 85 % opaque in game |
-| 23 | Forest fire | ⏳ requested |
+| 23 | Forest fire | ✅ received 2000×1125; 4 flame frames (aligned, looping) and the coal bed. One 1000 px period cut per strip with a cross-faded wrap; patch ends fade out in game |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.
 Lower resolutions than the specs below are fine for now; the pipeline accepts any size.
