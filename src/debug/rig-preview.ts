@@ -1,7 +1,7 @@
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import type { CritterState } from '../sim/critter';
 import { poseCritter } from '../render/critter-anims';
-import { CritterRig, loadCritterAtlas, RIG_HEIGHT } from '../render/critter-rig';
+import { CritterRig, loadCritterAtlas, RIG_HEIGHT, setCritterDetail } from '../render/critter-rig';
 import { BODY_H, TICK_MS } from '../sim/constants';
 
 const STATES: { state: CritterState; label: string; loop: number; fuse?: boolean }[] = [
@@ -40,7 +40,8 @@ export async function rigPreview(parent: HTMLElement): Promise<void> {
   const cols = 6;
   const cellW = app.screen.width / cols;
   const cellH = app.screen.height / Math.ceil(STATES.length / cols);
-  const size = Math.min(cellW, cellH) * 0.62; // critter height on screen
+  // Critter height on screen; `&px=60` shows the in-game size.
+  const size = params.has('px') ? Number(params.get('px')) : Math.min(cellW, cellH) * 0.62;
   const items = STATES.map((def, i) => {
     const cell = new Container();
     cell.position.set((i % cols) * cellW + cellW / 2, Math.floor(i / cols) * cellH + cellH * 0.8);
@@ -53,6 +54,7 @@ export async function rigPreview(parent: HTMLElement): Promise<void> {
     app.stage.addChild(cell);
     return { def, rig, seed: i };
   });
+  setCritterDetail((size * app.renderer.resolution) / RIG_HEIGHT);
   let t = 0;
   app.ticker.add((tk) => {
     t += tk.deltaMS / TICK_MS;

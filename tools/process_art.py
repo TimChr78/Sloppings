@@ -143,7 +143,11 @@ def keep_main(img: np.ndarray, ratio: float = 0.4) -> np.ndarray:
     return img
 
 
-ATLAS_SCALE = 0.35
+# Critter atlas detail levels, as fractions of the original art. The game picks
+# the smallest level that is still at least as detailed as the screen, so
+# textures are never shrunk on the GPU by more than ~1.8x: Lanczos here keeps
+# small critters much crisper than GPU mipmaps would.
+ATLAS_LEVELS = (0.35, 0.2, 0.11, 0.06, 0.035)
 
 
 def cut(sheet_img: np.ndarray, box: tuple[int, int, int, int], min_blob: int, single: bool) -> tuple[np.ndarray, int, int]:
@@ -186,13 +190,22 @@ def critter_atlas() -> None:
         pieces[f"face/{name}-mouth"] = cut(faces, (x0, split, x1, y1), 30, False)
     pieces["face/nose"] = oval(cut(faces, CRITTER_NOSE, 30, True))
 
-    # Downscale, then shelf-pack tallest first with 2 px padding.
+    out = OUT / "critter"
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("critter*.*"):
+        old.unlink()
+    for level, scale in enumerate(ATLAS_LEVELS):
+        pack_atlas(pieces, scale, out, f"critter-{level}")
+
+
+def pack_atlas(pieces: dict[str, tuple[np.ndarray, int, int]], scale: float, out: Path, name_out: str) -> None:
+    """Downscales every piece with Lanczos, then shelf-packs them tallest first with 2 px padding."""
     scaled = {}
     for name, (img, sx, sy) in pieces.items():
         h, w = img.shape[:2]
-        sw, sh = max(1, round(w * ATLAS_SCALE)), max(1, round(h * ATLAS_SCALE))
+        sw, sh = max(1, round(w * scale)), max(1, round(h * scale))
         scaled[name] = (Image.fromarray(img, "RGBA").resize((sw, sh), Image.LANCZOS), w, h, sx, sy)
-    width, pad = 1024, 2
+    width, pad = max(128, 1 << round(1024 * scale / 0.35 - 1).bit_length()), 2
     order = sorted(scaled, key=lambda n: -scaled[n][0].height)
     x = y = shelf = 0
     placed = {}
@@ -213,15 +226,13 @@ def critter_atlas() -> None:
             "frame": {"x": px, "y": py, "w": im.width, "h": im.height},
             "sourceSize": {"w": im.width, "h": im.height},
             "spriteSourceSize": {"x": 0, "y": 0, "w": im.width, "h": im.height},
-            # Original art size and sheet position, for rigging in art px.
+            # Original art size and sheet position: the rig works in art px at every level.
             "art": {"w": w, "h": h, "sheetX": sx, "sheetY": sy},
         }
-    out = OUT / "critter"
-    out.mkdir(parents=True, exist_ok=True)
-    atlas.save(out / "critter.png", optimize=True)
-    meta = {"image": "critter.png", "size": {"w": width, "h": height}, "scale": str(ATLAS_SCALE), "format": "RGBA8888"}
-    (out / "critter.json").write_text(json.dumps({"frames": frames, "meta": meta}, indent=1) + "\n")
-    print(f"  critter/critter.png: {len(frames)} frames, {width}x{height} at {ATLAS_SCALE}x")
+    atlas.save(out / f"{name_out}.png", optimize=True)
+    meta = {"image": f"{name_out}.png", "size": {"w": width, "h": height}, "scale": "1", "artScale": scale, "format": "RGBA8888"}
+    (out / f"{name_out}.json").write_text(json.dumps({"frames": frames, "meta": meta}, indent=1) + "\n")
+    print(f"  critter/{name_out}.png: {len(frames)} frames, {width}x{height} at {scale}x")
 
 
 def main() -> None:

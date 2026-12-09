@@ -5,12 +5,12 @@ import type { Command, CommandInput, LevelDef, Replay, Skill } from '../sim/leve
 import { World } from '../sim/world';
 import { Backdrop } from '../render/backdrop';
 import { poseCritter } from '../render/critter-anims';
-import { CritterRig, loadCritterAtlas } from '../render/critter-rig';
+import { CritterRig, loadCritterAtlas, RIG_HEIGHT, setCritterDetail } from '../render/critter-rig';
 import { TerrainRenderer } from '../render/terrain-renderer';
 import { worldStyle } from '../render/world-styles';
 
 /** Critter height on screen at default zoom, in CSS px, on a 1080 px tall viewport. */
-const CRITTER_PX_AT_1080 = 60;
+const CRITTER_PX_AT_1080 = 80;
 const MIN_ZOOM_FACTOR = 0.5;
 const MAX_ZOOM_FACTOR = 2.5;
 const MAX_STEPS_PER_FRAME = 16;
@@ -180,6 +180,7 @@ export class GameView {
   /** Poses each critter's rig at its interpolated position; rigs are created and dropped with their critters. */
   private drawCritters(alpha: number): void {
     const g = this.crittersGfx.clear();
+    setCritterDetail((this.zoom * this.app.renderer.resolution * BODY_H) / RIG_HEIGHT);
     const seen = new Set<number>();
     for (const c of this.world.critters) {
       if (!c.alive) continue;

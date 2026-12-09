@@ -119,31 +119,77 @@ export interface Bone {
   readonly restSY: number;
 }
 
-let sheet: Spritesheet | null = null;
+/** Atlas detail levels (fraction of the original art), largest first; see tools/process_art.py. */
+const LEVEL_SCALES = [0.35, 0.2, 0.11, 0.06, 0.035];
+/** Ratio between neighbouring levels: the most the GPU ever shrinks a level. */
+const MAX_MINIFY = 1.8;
 
-export async function loadCritterAtlas(): Promise<Spritesheet> {
-  if (!sheet) {
-    sheet = await Assets.load<Spritesheet>({
-      src: `${import.meta.env.BASE_URL}assets/critter/critter.json`,
-      data: { textureOptions: { autoGenerateMipmaps: true, scaleMode: 'linear', mipmapFilter: 'linear' } },
-    });
+interface ArtFrame {
+  art: { w: number; h: number };
+}
+
+let sheets: Spritesheet[] = [];
+let level = 0;
+/** Bumped when the level changes, so rigs know to swap textures. */
+let levelVersion = 0;
+let loading: Promise<void> | null = null;
+
+/** Loads every detail level of the critter atlas (they are small; all together < 1 MB). */
+export function loadCritterAtlas(): Promise<void> {
+  loading ??= Promise.all(
+    LEVEL_SCALES.map((_, i) =>
+      Assets.load<Spritesheet>({
+        src: `${import.meta.env.BASE_URL}assets/critter/critter-${i}.json`,
+        // Each level is already downscaled with Lanczos; no mipmaps, so it stays crisp.
+        data: { textureOptions: { autoGenerateMipmaps: false, scaleMode: 'linear' } },
+      }),
+    ),
+  ).then((s) => {
+    sheets = s;
+  });
+  return loading;
+}
+
+/**
+ * Picks the atlas level for critters drawn at `devicePxPerArtPx` (device px
+ * per original-art px): the smallest level that is still at least that
+ * detailed, so the GPU only ever shrinks textures (by up to ~1.8x), never
+ * enlarges them.
+ */
+export function setCritterDetail(devicePxPerArtPx: number): void {
+  const need = devicePxPerArtPx;
+  const cur = LEVEL_SCALES[level];
+  // Hysteresis: keep the current level while it is still fine, so zooming near a threshold doesn't flicker.
+  if (cur >= need && cur <= need * MAX_MINIFY * 1.15) return;
+  let best = 0;
+  for (let i = 0; i < LEVEL_SCALES.length; i++) if (LEVEL_SCALES[i] >= need) best = i;
+  if (best !== level) {
+    level = best;
+    levelVersion++;
   }
-  return sheet;
 }
 
 export function critterTexture(frame: string): Texture {
+  const sheet = sheets[level];
   if (!sheet) throw new Error('critter atlas not loaded');
   const t = sheet.textures[frame];
   if (!t) throw new Error(`critter atlas has no frame "${frame}"`);
   return t;
 }
 
-/**
- * Art-px size of a frame. The atlas is packed at a fraction of the original
- * art, but its `meta.scale` makes Pixi report textures in art px already.
- */
-function artSize(t: Texture): [number, number] {
-  return [t.width, t.height];
+/** Original-art size of a frame; the rig works in art px whatever the atlas level. */
+function artSize(frame: string): [number, number] {
+  const f = (sheets[level].data.frames as Record<string, unknown>)[frame] as ArtFrame;
+  return [f.art.w, f.art.h];
+}
+
+/** Points `sprite` at `frame` in the current level, scaled so its texture covers the frame's art size. */
+function applyFrame(sprite: Sprite, frame: string, scale = 1): [number, number] {
+  const tex = critterTexture(frame);
+  if (sprite.texture !== tex) sprite.texture = tex;
+  const [w, h] = artSize(frame);
+  sprite.scale.set((scale * w) / tex.width, (scale * h) / tex.height);
+  return [w, h];
 }
 
 /** One puppet instance. Bones are plain containers; animation sets their rotation/offsets each frame. */
@@ -153,6 +199,10 @@ export class CritterRig {
   readonly bones = new Map<BoneName, Bone>();
   /** Props currently attached, by attachment bone. */
   private readonly props = new Map<string, Sprite>();
+  /** Frame and extra scale shown by each sprite, so textures can be swapped when the atlas level changes. */
+  private readonly frames = new Map<Sprite, string>();
+  private readonly propScale = new Map<Sprite, number>();
+  private version = levelVersion;
 
   constructor() {
     this.root.scale.set(BODY_H / RIG_HEIGHT);
@@ -168,10 +218,10 @@ export class CritterRig {
     let sprite: Sprite | null = null;
     let pivot: [number, number] = def.pivot ?? [0, 0];
     if (def.frame) {
-      const tex = critterTexture(def.frame);
-      const [w, h] = artSize(tex);
+      sprite = new Sprite();
+      const [w, h] = applyFrame(sprite, def.frame);
+      this.frames.set(sprite, def.frame);
       pivot = def.pivot ?? [w / 2, h / 2];
-      sprite = new Sprite(tex);
       sprite.anchor.set(pivot[0] / w, pivot[1] / h);
     }
     // `at` is measured from the parent frame's top-left; the parent's origin is its pivot.
@@ -193,11 +243,18 @@ export class CritterRig {
     }
   }
 
+  /** Swaps every texture to the current atlas level if it changed since the last call. */
+  syncDetail(): void {
+    if (this.version === levelVersion) return;
+    this.version = levelVersion;
+    for (const [sprite, frame] of this.frames) applyFrame(sprite, frame, this.propScale.get(sprite) ?? 1);
+  }
+
   setFrame(name: BoneName, frame: string): void {
     const b = this.bone(name);
-    if (b.sprite) {
-      const tex = critterTexture(frame);
-      if (b.sprite.texture !== tex) b.sprite.texture = tex;
+    if (b.sprite && this.frames.get(b.sprite) !== frame) {
+      applyFrame(b.sprite, frame);
+      this.frames.set(b.sprite, frame);
     }
   }
 
@@ -211,18 +268,17 @@ export class CritterRig {
       if (s) s.visible = false;
       return null;
     }
-    const tex = critterTexture(frame);
     if (!s) {
-      s = new Sprite(tex);
+      s = new Sprite();
       this.props.set(at, s);
       this.bone(at).node.addChild(s);
     }
     s.visible = true;
-    if (s.texture !== tex) s.texture = tex;
-    const [w, h] = artSize(tex);
+    const [w, h] = applyFrame(s, frame, scale);
+    this.frames.set(s, frame);
+    this.propScale.set(s, scale);
     const [gx, gy] = grip ?? [w / 2, h / 2];
     s.anchor.set(gx / w, gy / h);
-    s.scale.set(scale);
     s.rotation = (rotationDeg * Math.PI) / 180;
     return s;
   }

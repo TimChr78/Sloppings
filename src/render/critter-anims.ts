@@ -34,6 +34,8 @@ interface Pose {
   /** 0..1 eye openness. */
   eyes: number;
   hand: Prop | null;
+  /** The far hand grabs the near hand's prop (two-handed tools); overrides the far arm's angles. */
+  twoHanded: boolean;
   handFar: Prop | null;
   chest: Prop | null;
   overhead: Prop | null;
@@ -52,7 +54,12 @@ interface Prop {
 
 const TAU = Math.PI * 2;
 const s = Math.sin;
-const PICKAXE: Prop = { frame: 'props/pickaxe', grip: [190, 390], rot: 0, scale: 0.75 };
+/**
+ * Prop rotation is relative to the forearm. A prop drawn upright (handle down)
+ * with rot 180 continues straight out of the fist along the forearm; 90 points
+ * it forward when the arm hangs down.
+ */
+const PICKAXE: Prop = { frame: 'props/pickaxe', grip: [190, 365], rot: 0, scale: 1.05 };
 const HAMMER: Prop = { frame: 'props/hammer', grip: [118, 360], rot: 0, scale: 0.6 };
 const UMBRELLA: Prop = { frame: 'props/umbrella-open', grip: [318, 520], rot: 0, scale: 1.15 };
 const BOMB: Prop = { frame: 'props/bomb', grip: [118, 190], rot: 0, scale: 0.7 };
@@ -68,6 +75,7 @@ function base(): Pose {
     face: 'neutral',
     eyes: 1,
     hand: null,
+    twoHanded: false,
     handFar: null,
     chest: null,
     overhead: null,
@@ -218,15 +226,14 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     p.face = 'determined';
   },
   mine(p, t) {
+    // Overhead swing ending diagonally down and forward.
     const ph = (t % C.MINE_PERIOD) / C.MINE_PERIOD;
     const k = strike(ph, 0.03);
-    p.lean = 14 + 8 * k;
-    const arm = -200 + 150 * k;
-    p.rot.armUpperNear = arm;
-    p.rot.armLowerNear = -20;
-    p.rot.armUpperFar = arm + 10;
-    p.rot.armLowerFar = -20;
-    p.hand = { ...PICKAXE, rot: -90 };
+    p.lean = 12 + 10 * k;
+    p.rot.armUpperNear = -195 + 140 * k;
+    p.rot.armLowerNear = -25 + 5 * k;
+    p.hand = { ...PICKAXE, rot: 150 + 55 * k };
+    p.twoHanded = true;
     p.rot.legUpperNear = -30;
     p.rot.legLowerNear = 30;
     p.rot.legUpperFar = 15;
@@ -234,15 +241,14 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     p.face = 'determined';
   },
   dig(p, t) {
+    // Overhead swing ending straight down in front of the feet.
     const ph = (t % (C.DIG_PERIOD * 2)) / (C.DIG_PERIOD * 2);
     const k = strike(ph, 0.05);
-    p.lean = 10 + 10 * k;
-    const arm = -170 + 140 * k;
-    p.rot.armUpperNear = arm;
-    p.rot.armLowerNear = -10;
-    p.rot.armUpperFar = arm + 8;
-    p.rot.armLowerFar = -10;
-    p.hand = { ...PICKAXE, rot: -110 + 30 * k };
+    p.lean = 10 + 12 * k;
+    p.rot.armUpperNear = -185 + 150 * k;
+    p.rot.armLowerNear = -20 + 10 * k;
+    p.hand = { ...PICKAXE, rot: 150 + 70 * k };
+    p.twoHanded = true;
     p.rot.legUpperNear = -20;
     p.rot.legLowerNear = 40;
     p.rot.legUpperFar = 20;
@@ -324,6 +330,7 @@ const ALL_BONES: BoneName[] = [
  * `scale` is screen units per sim px (1 when drawn inside the level layer).
  */
 export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scale = 1): void {
+  rig.syncDetail();
   const p = base();
   ANIMS[input.state]?.(p, input.t, input);
   if (input.fuse > 0 && input.state !== 'ohno') {
@@ -346,6 +353,7 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
     const o = p.off[name];
     b.node.position.set(b.restX + (o ? o[0] : 0), b.restY + (o ? o[1] : 0));
   }
+  if (p.twoHanded) reachFarHand(rig);
   const k = (scale * C.BODY_H) / RIG_HEIGHT;
   rig.root.scale.set(k * dir * p.squash[0], k * p.squash[1]);
   rig.root.rotation = ((p.lean * dir) * Math.PI) / 180;
@@ -365,4 +373,37 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
   prop('handFar', p.handFar);
   prop('chest', p.chest);
   prop('overhead', p.overhead);
+}
+
+type V = [number, number];
+const rotV = (v: V, r: number): V => [v[0] * Math.cos(r) - v[1] * Math.sin(r), v[0] * Math.sin(r) + v[1] * Math.cos(r)];
+const posOf = (rig: CritterRig, n: BoneName): V => [rig.bone(n).node.position.x, rig.bone(n).node.position.y];
+
+/** Two-bone IK: bends the far arm so its hand lands on the near hand (both in the body's frame). */
+function reachFarHand(rig: CritterRig): void {
+  const rU = rig.bone('armUpperNear').node.rotation;
+  const rL = rig.bone('armLowerNear').node.rotation;
+  const lower = rotV(posOf(rig, 'handNear'), rL);
+  const elbow = posOf(rig, 'armLowerNear');
+  const fromShoulder = rotV([elbow[0] + lower[0], elbow[1] + lower[1]], rU);
+  const sN = posOf(rig, 'armUpperNear');
+  // Aim a little short of the near fist so the far fist sits just above it on the handle.
+  const target: V = [sN[0] + fromShoulder[0] * 0.92, sN[1] + fromShoulder[1] * 0.92];
+
+  const sF = posOf(rig, 'armUpperFar');
+  const a = posOf(rig, 'armLowerFar');
+  const b = posOf(rig, 'handFar');
+  const la = Math.hypot(...a);
+  const lb = Math.hypot(...b);
+  const d: V = [target[0] - sF[0], target[1] - sF[1]];
+  const dl = Math.min(Math.max(Math.hypot(...d), Math.abs(la - lb) + 1), la + lb - 1);
+  const cosT = (dl * dl - la * la - lb * lb) / (2 * la * lb);
+  const theta = Math.acos(Math.max(-1, Math.min(1, cosT)));
+  // Bend the elbow the same way as the near arm's.
+  const sign = rL <= 0 ? -1 : 1;
+  const lowerRot = sign * theta + Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]);
+  const v = rotV(b, lowerRot);
+  const reach: V = [a[0] + v[0], a[1] + v[1]];
+  rig.bone('armUpperFar').node.rotation = Math.atan2(d[1], d[0]) - Math.atan2(reach[1], reach[0]);
+  rig.bone('armLowerFar').node.rotation = lowerRot;
 }
