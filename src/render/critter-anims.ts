@@ -6,7 +6,7 @@ import { RIG_HEIGHT, type BoneName, type CritterRig } from './critter-rig';
  * Procedural poses for the cut-out critter. Angles are degrees, positive is
  * clockwise. For a critter facing right: a limb hanging down swings
  * *forward* with negative angles; the body leans forward with positive ones.
- * Offsets are art px (the rig is ~1890 art px tall).
+ * Offsets are art px (the rig is ~1860 art px tall).
  */
 
 export type Expression = 'neutral' | 'happy' | 'determined' | 'surprised' | 'scared' | 'pain';
@@ -131,7 +131,6 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     p.rot.tail = 10 * s(a);
     p.rot.tailMid = 10 * s(a - 0.9);
     p.rot.tailTip = 12 * s(a - 1.8);
-    p.rot.beanieCrown = -3 * s(a * 2 - 1.2);
     p.lean = 3;
     if (i.fuse > 0) p.face = 'scared';
   },
@@ -148,7 +147,6 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     p.rot.tail = 30;
     p.rot.tailMid = 15 + 8 * s(t * 0.9 - 1);
     p.rot.tailTip = 15 + 10 * s(t * 0.9 - 2);
-    p.rot.beanieCrown = -8 + 3 * s(t * 0.9 - 1.5);
     p.face = t > 12 ? 'scared' : 'surprised';
   },
   float(p, t) {
@@ -344,9 +342,6 @@ const ALL_BONES: BoneName[] = [
   'tailMid',
   'tailTip',
   'head',
-  'earFar',
-  'beanie',
-  'beanieCrown',
   'armUpperNear',
   'armLowerNear',
   'armUpperFar',
@@ -390,7 +385,7 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
     p.overhead = { ...BOMB, scale: 0.8, rot: 8 * s(input.t * 0.6) };
   }
 
-  // Idle life: blink every few seconds; tail, ear and beanie never fully still.
+  // Idle life: blink every few seconds; tail never fully still.
   const time = input.t + input.seed * 37;
   if (p.face !== 'happy' && p.face !== 'pain') {
     const cyc = time % 150;
@@ -402,9 +397,6 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
   p.rot.tail = tail + 5 * s(tw);
   p.rot.tailMid = (p.rot.tailMid ?? 0) + 0.6 * tail + 7 * s(tw - 0.9);
   p.rot.tailTip = (p.rot.tailTip ?? 0) + 0.5 * tail + 9 * s(tw - 1.8);
-  p.rot.earFar = (p.rot.earFar ?? 0) - 3 * s(time * 0.05 + 1);
-  // The crown of the beanie trails the head a beat behind.
-  p.rot.beanieCrown = (p.rot.beanieCrown ?? 0) - 0.7 * (p.rot.head ?? 0) + 1.5 * s(time * 0.09);
 
   // Feet: undo the leg's rotation (and the lean) so the soles stay on the ground.
   const plant = FOOT_PLANT[input.state] ?? 0;

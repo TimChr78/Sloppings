@@ -1,8 +1,8 @@
 import { Assets, Container, Mesh, MeshGeometry, Sprite, type Spritesheet, type Texture } from 'pixi.js';
 import { BODY_H } from '../sim/constants';
 
-/** Feet to beanie top in art px, at rest. */
-export const RIG_HEIGHT = 1890;
+/** Feet to pom-pom top in art px, at rest. */
+export const RIG_HEIGHT = 1862;
 
 export type BoneName =
   | 'body'
@@ -14,11 +14,7 @@ export type BoneName =
   | 'tailMid'
   | 'tailTip'
   | 'head'
-  | 'earFar'
   | 'face'
-  | 'beanie'
-  | 'beanieCrown'
-  | 'goggles'
   | 'eyeNear'
   | 'eyeFar'
   | 'mouth'
@@ -37,7 +33,6 @@ export type BoneName =
   | 'gripFar'
   | 'footNear'
   | 'footFar'
-  | 'gogglesStrap'
   | 'overhead';
 
 interface BoneDef {
@@ -83,7 +78,7 @@ interface SkinDef {
  * root (on the ground, between the feet)
  *   pelvis (groin) - far arm, far leg, tail chain, torso, near leg, near arm
  *     torso - chest, neck - head pivot (base of the skull)
- *       head - rear ear (behind), face (eyes, nose, mouth), beanie cuff - crown (behind), goggles
+ *       head (wearing its beanie and goggles) - face (eyes, nose, mouth), overhead
  *
  * The far shoulder and hip sit forward of the near ones (the body is turned a little towards
  * the viewer), so the limbs on the two sides never stack. Elbows and knees pivot on the seam
@@ -166,38 +161,25 @@ const SKELETON: BoneDef = {
               at: [1000, 665],
               children: [
                 {
+                  // The head wearing its beanie and goggles, painted as one piece (R7) at 2.5x the body's scale.
                   name: 'head',
-                  frame: 'parts/head',
-                  joint: [300, 470],
+                  frame: 'parts/head-hat',
+                  joint: [732, 1364],
                   at: [975, 538],
+                  scale: [0.4, 0.4],
                   children: [
-                    { name: 'earFar', frame: 'parts/ear-rear', joint: [285, 230], at: [226, 196], rot: -34 },
                     'self',
                     {
                       name: 'face',
-                      at: [440, 380],
+                      at: [1082, 1140],
                       children: [
-                        { name: 'nose', at: [510, 390] },
-                        { name: 'mouth', at: [440, 470] },
-                        { name: 'eyeFar', at: [440, 318] },
-                        { name: 'eyeNear', frame: 'face/neutral-eye', at: [438, 318], scale: [0.72, 0.9] },
+                        { name: 'nose', at: [1257, 1164] },
+                        { name: 'mouth', at: [1082, 1364] },
+                        { name: 'eyeFar', at: [1082, 984] },
+                        { name: 'eyeNear', frame: 'face/neutral-eye', at: [1078, 984], scale: [1.8, 2.25] },
                       ],
                     },
-                    {
-                      name: 'beanie',
-                      frame: 'parts/beanie-cuff',
-                      joint: [860, 590],
-                      at: [481, 257],
-                      scale: [1.1, 1.1],
-                      rot: 9,
-                      children: [
-                        { name: 'beanieCrown', frame: 'parts/beanie-crown', joint: [612, 610], at: [612, 610], rot: -4 },
-                        'self',
-                        { name: 'gogglesStrap', frame: 'parts/goggles-strap', joint: [1905, 505], at: [726, 542], scale: [0.6, 0.6], rot: -16 },
-                        { name: 'goggles', frame: 'parts/goggles', joint: [1355, 505], at: [896, 512], scale: [0.6, 0.6], rot: 12 },
-                      ],
-                    },
-                    { name: 'overhead', at: [330, -120] },
+                    { name: 'overhead', at: [900, -120], scale: [2.5, 2.5] },
                   ],
                 },
               ],

@@ -34,7 +34,7 @@ Lower resolutions than the specs below are fine for now; the pipeline accepts an
 
 ## Redo list
 
-R1–R4 were delivered; R1 (front-facing head) is kept for menus, R2 and R4 are in the game. R6 (beanie and goggles) is in the game until R7 replaces it; its separate cuff and strap-back pieces are unused (the cuff is cut from the whole beanie, so they match, and the goggles' own strap covers the side in view).
+R1–R4 were delivered; R1 (front-facing head) is kept for menus, R2 and R4 are in the game. R7 (the head wearing beanie and goggles, one piece) is in the game; it replaced R4's head and R6.
 
 These work in the game today, but each needed a workaround or falls short of its brief. Same rules as
 below. Highest value first.
