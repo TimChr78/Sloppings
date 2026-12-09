@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "level": "forest-05",
+  "commands": [
+    {
+      "tick": 440,
+      "type": "assign",
+      "critter": 1,
+      "skill": "builder"
+    },
+    {
+      "tick": 452,
+      "type": "assign",
+      "critter": 2,
+      "skill": "blocker"
+    },
+    {
+      "tick": 844,
+      "type": "assign",
+      "critter": 2,
+      "skill": "bomber"
+    }
+  ]
+}
