@@ -26,6 +26,8 @@ as in the **File** line, and tick them off.
 | 16 | Skill card portraits | ✅ received as one 2000×1000 sheet; shown in the skill cards |
 | 17 | HUD kit | ✅ received as one 2000×1125 sheet; top bar, 9-slice bottom bar, cards, brass buttons, icons |
 | 18 | Forest steel | ✅ received 1024², seams blended by pipeline |
+| 19 | Splat | ⏳ requested |
+| 20 | Burning | ⏳ requested |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.
 Lower resolutions than the specs below are fine for now; the pipeline accepts any size.
@@ -375,6 +377,58 @@ little moss and rust at the seams, in keeping with the brass-and-leather explore
 at a glance as **"can't dig this"**, clearly different from rock (#4): darker, cooler, man-made
 straight edges. Even lighting, no vignette, no edges. The plates should tile at a size where 3–4 plates
 fit across the image.
+
+## Rules for death sequences (#19, #20)
+
+- **Same critter as R4:** side profile facing right, same proportions, outfit and palette, drawn at the
+  same scale as `critter-parts.png` (boots to beanie top about 1890 px), or exactly half that.
+- **Cartoon, not gory:** no blood, injuries or bones. Squashed, sooty, dazed and comic, like a slapstick fall.
+- **One sheet per sequence, regular grid:** every frame in its own cell of the same size (for example
+  1000×1000), 4 cells per row, in play order. In each cell, the **ground is the cell's bottom edge** and
+  the critter's centre is the **cell's horizontal centre**, so the frames line up when played. Nothing
+  crosses into a neighbouring cell.
+- Particles and overlays go on the same sheet after the frames, each separate with ≥ 40 px clear space.
+
+## 19. Splat
+
+**File:** `critter-splat.png`, transparent, as in the rules above.
+
+**When:** a critter lands after falling too far. Today the game just squashes the rigged critter flat,
+which reads as a stretched sprite, not a fall.
+
+**Frames (6):**
+
+1. **Impact:** the critter hitting the ground, body squashed down and spread wide, limbs splayed,
+   eyes squeezed shut, beanie popping up off the head.
+2. **Pancake:** lying flat on its front, a flattened critter-shaped "pancake", the beanie landed on top.
+3. **Dazed:** still flat, swirly dizzy eyes, a little wobble in the shape.
+4. **Dazed, second wobble:** as 3, slightly different, so 3 and 4 can alternate.
+5. **Poof:** a soft dust cloud covering the critter, the beanie still visible on top.
+6. **Gone:** the cloud thinning out, only the beanie left on the ground (it fades in-game).
+
+**Overlays:** dizzy stars ×3 (small, different shapes), an impact dust ring seen from the side
+(flat and wide, about as wide as the pancake).
+
+## 20. Burning
+
+**File:** `critter-burn.png`, transparent, as in the rules above.
+
+**When:** a critter touches fire or lava. Today the game only tints the critter orange, which looks
+like a colour filter, not fire.
+
+**Content:**
+
+- **Flames, looping ×6 frames:** cartoon fire with **no critter in it**, sized to cover a standing
+  critter from the boots to just above the beanie, densest at the back and top, with gaps so the critter
+  shows through. It is laid over the animated critter, which keeps running in panic underneath, so frame
+  6 must loop back into frame 1.
+- **Sooty critter ×4 frames:** what is left when the fire goes out:
+  1. Standing, covered in soot, fur frizzed out, beanie smoking, eyes blinking white in a black face.
+  2. Coughing a puff of smoke.
+  3. Crumbling into a pile of ash from the top down.
+  4. A small ash pile with the singed beanie on top, a last wisp of smoke.
+- **Particles:** embers ×3 (glowing orange specks of different sizes), smoke wisps ×3 (grey, curling
+  upwards), soot flakes ×2.
 
 ---
 
