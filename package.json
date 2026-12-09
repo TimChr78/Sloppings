@@ -1,0 +1,28 @@
+{
+  "name": "critter-explorer",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Crowd-puzzle game: guide a troop of critters to the exit with digging, building and climbing skills.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "solutions": "tsx scripts/record-solutions.ts",
+    "smoke": "tsx scripts/smoke.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "playwright-core": "^1.65.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "pixi.js": "^8.23.0"
+  }
+}

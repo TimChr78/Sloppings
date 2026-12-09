@@ -1,0 +1,243 @@
+# Asset requests
+
+Phase 1 (Forest vertical slice) needs the assets below. They can be made in any order, but #1–#5
+unblock the most work. Drop files in `art/incoming/` (git-ignored) or attach them in chat, named
+as in the **File** line, and tick them off.
+
+## Rules for every asset
+
+- **PNG**, 8-bit RGBA. No text, labels, borders, grids, watermarks or UI frames in the image.
+- **Side view, orthographic.** Camera level with the subject, no perspective tilt and no top-down angle.
+  Things must line up when placed side by side.
+- **Style:** painterly 2D, as in the in-game mockups: soft brush texture, warm forest light, gentle
+  outlines. Not photo-real, not a 3D-render look.
+- **Lighting:** soft key light from the **top-left**. No cast shadow baked onto a background or floor.
+  The game adds shadows.
+- **Transparent** means a real alpha channel with clean edges (no white or grey halo). If the generator
+  can't do alpha, use a flat pure magenta `#FF00FF` background with nothing magenta in the subject, and
+  I key it out.
+- **Seamless** means the left edge continues into the right edge (and top into bottom where stated).
+  If it's close but not perfect, send it anyway: the pipeline fixes small seams.
+- **Resolution:** sizes below are minimums. Bigger is fine if the aspect ratio matches.
+- **Consistency:** everything for the critter (#1–#3, #16) must match the character sheet's proportions
+  and palette: fur tan `#E8C9A0` / `#C99A6B`, vest coral `#E8664A`, beanie ochre `#E0A03A`,
+  leather `#6B3E22`, brass `#C9A04A`.
+
+---
+
+## 1. Critter parts sheet
+
+**File:** `critter-parts.png`, at least 2048×2048. **Why:** the critter is animated as a 2D cut-out
+puppet, so every moving part must be separate.
+
+**Content:** the Critter Explorer facing **right**, in true side profile, neutral standing pose, arms
+hanging relaxed. It is drawn **disassembled**: each part is a separate piece with clear transparent space
+around it (≥ 40 px), not touching or overlapping any other piece. Assembled, the critter would stand
+about **1200 px tall** from boot sole to beanie top.
+
+Parts (14):
+
+1. **Head:** the fur head with muzzle, nose, cheek blush and fur tufts. **Face blank:** no eyes,
+   brows or mouth (they come from #2). No beanie, no ears.
+2. **Beanie with goggles:** knit beanie with the brass goggles on the strap, as worn, opening facing down.
+3. **Near ear:** the ear closer to the camera, round, with inner pink.
+4. **Far ear:** the ear behind, slightly darker (in shade).
+5. **Torso:** fur body with the coral vest, pockets and leather belt with brass buckle. No arms or legs.
+6. **Near upper arm:** shoulder to elbow, fur.
+7. **Near forearm + hand:** elbow to fingertips, hand relaxed, palm facing the body.
+8. **Far upper arm:** as 6, slightly darker.
+9. **Far forearm + hand:** as 7, slightly darker.
+10. **Near thigh:** hip to knee.
+11. **Near shin + boot:** knee to sole, brown leather boot.
+12. **Far thigh:** as 10, slightly darker.
+13. **Far shin + boot:** as 11, slightly darker.
+14. **Tail:** fluffy tail.
+
+**Overlap rule:** each part extends a little past its joint (a rounded end, about 10% of its length) so
+it can rotate without gaps. The torso's shoulder and hip areas are full and rounded so limbs can pivot
+on top of them.
+
+**Avoid:** cast shadows, motion lines, a floor, poses other than neutral.
+
+## 2. Critter faces
+
+**File:** `critter-faces.png`, at least 2048×1024.
+
+**Content:** 6 face variants for the head in #1 (same side-profile angle and scale), drawn as **features
+only** on transparency: eye, brow and mouth. A side profile shows one eye. Laid out in a row, evenly
+spaced, each at the exact position it sits on the head:
+
+1. **Neutral:** calm, small smile.
+2. **Happy:** eye closed in a smile arc, open grin.
+3. **Determined:** brow down, focused eye, mouth set (used when digging and bashing).
+4. **Surprised:** wide eye, raised brow, small "o" mouth.
+5. **Scared:** wide eye, worried brow, mouth open (bomb countdown, falling).
+6. **Pain:** eye squeezed shut, mouth wavy (splat, burn).
+
+Also send one **reference image** of the head from #1 with the neutral face on it, so I can align them.
+
+## 3. Critter props
+
+**File:** `critter-props.png`, at least 2048×2048. Each prop separate on transparency, drawn at the same
+scale as #1, side view, oriented as held by a right-facing critter:
+
+1. **Pickaxe:** wooden handle, iron head (digger and miner).
+2. **Hammer:** small mallet, wooden handle (builder).
+3. **Umbrella open:** cream and coral panels as on the character sheet, seen from the side while floating.
+4. **Umbrella closing:** half-collapsed (the moment it opens or closes).
+5. **Plank:** one wooden plank, 4× as long as it is thick (carried by the builder).
+6. **Bomb:** round black bomb with a short fuse, no spark.
+7. **Fuse spark:** small bright spark burst, separate (I animate it).
+8. **STOP badge:** round badge worn on the vest by blockers.
+9. **Climbing harness:** straps and a rope coil, made to sit over the torso from #1.
+10. **Climbing pick:** small hand pick (optional; for the climber's hand).
+
+## 4. Forest rock material
+
+**File:** `forest-rock.png`, 2048×2048, **seamless in both directions**, no alpha.
+
+**Content:** the grey mossy stone of the mockups' cliffs as a flat, front-on wall of fitted boulders and
+rock faces, filling the whole square. Small moss patches in cracks, no large grass areas. Even soft
+lighting with no dominant direction, no vignette, no sky, no ground line, no edges. Medium contrast so
+critters stay readable on top of it.
+
+## 5. Forest soil (cut) material
+
+**File:** `forest-soil.png`, 2048×2048, **seamless in both directions**, no alpha.
+
+**Content:** the inside of the earth as seen in a dug cross-section, like the dug hole in mockup 1: rich
+brown soil with small pebbles, thin roots and a few tiny stones. Slightly darker and warmer than #4.
+Even lighting, no edges, no surface grass.
+
+## 6. Grass and moss lip strip
+
+**File:** `forest-lip-top.png`, 2048×512, **seamless left to right**, transparent.
+
+**Content:** the grass, moss and small ferns that grow on top of every ledge. The **bottom ~40%** is a
+mossy band (it overlaps the ledge's top edge); above it, grass blades and small plants grow up into
+transparency. Height varies along the strip so repeats aren't obvious. Lit from the top-left.
+
+## 7. Hanging roots strip
+
+**File:** `forest-lip-under.png`, 2048×512, **seamless left to right**, transparent.
+
+**Content:** what hangs from the **underside** of an overhang: a thin band of dark earth and moss along
+the **top edge**, with roots, vines and moss strands dangling down into transparency at varied lengths.
+Darker than #6 (it's in shade).
+
+## 8. Forest backdrop: far layer
+
+**File:** `forest-bg-far.png`, 3840×2160, no alpha. **Seamless left to right** if possible.
+
+**Content:** a misty deep-forest distance: pale tree silhouettes fading into fog, soft god-rays from
+the upper left, a green-teal atmosphere as in the mockups. **No platforms, rocks, bridges, ledges,
+characters or props in the foreground or mid-ground**: gameplay terrain is drawn over this. Low
+contrast and slightly desaturated, so the play layer stands out.
+
+## 9. Forest backdrop: mid layer
+
+**File:** `forest-bg-mid.png`, 3840×2160, transparent. **Seamless left to right.**
+
+**Content:** large tree trunks, roots and canopy, closer and more defined than #8, with **transparent
+gaps** between the trunks and below the canopy so #8 shows through. Trunks run off the bottom of the
+image (the ground is covered by gameplay terrain). Still slightly hazy compared with the play layer.
+
+## 10. Entrance
+
+**File:** `forest-entrance-closed.png` and `forest-entrance-open.png`, each about 768×768, transparent.
+
+**Content:** where critters arrive at the start of a level, hanging or set high in the scene. Suggestion:
+a **hollow-log hatch** or a **wicker basket on ropes** with a trapdoor bottom. Two images from the same
+camera position: closed, and fully open (the trapdoor swung down). Critters drop out of the centre of the
+bottom opening, about 80 px wide at this size. Match the forest's wood, rope and moss look.
+
+## 11. Exit portal
+
+**Files:** `forest-exit-arch.png` (about 1024×1024) and `portal-vortex.png` (1024×1024), transparent.
+
+1. **Arch:** the mossy carved-stone arch with small stone lanterns on both sides, as in the mockups.
+   The **opening is fully transparent**, so the vortex shows through. The floor of the arch is level with
+   the image's bottom edge.
+2. **Vortex:** the swirling blue portal on its own, centred and **circular**, so it can spin without
+   showing a frame. Bright core fading to transparent at the edge.
+
+## 12. Builder plank tile
+
+**File:** `plank.png`, 256×64, transparent.
+
+**Content:** one weathered wooden plank seen side-on, a little rounded at the ends, with small nail
+heads. It matches the plank in #3. Planks are stacked into stairs in-game, so **no shadow and no
+perspective**.
+
+## 13. Forest trap
+
+**File:** `forest-trap-0.png` … `forest-trap-3.png`, each about 512×512, transparent, same framing.
+
+**Content:** a hazard that catches one critter at a time and then resets. Suggestion: a **giant
+carnivorous plant** rooted in the ground. Frames:
+
+0. Idle: closed bud, swaying.
+1. Open: jaws wide, lunging.
+2. Snap: jaws shut on (nothing visible: I'll hide the critter).
+3. Settling: chewing, closing back to idle.
+
+Its base sits on the bottom edge of the image.
+
+## 14. Forest props
+
+**File:** one image per prop, transparent, named as listed. Side view, base on the bottom edge.
+
+| File | Content | Size |
+| --- | --- | --- |
+| `bridge-segment.png` | rope-bridge planks and ropes, **seamless left to right** | 512×256 |
+| `bridge-post.png` | wooden post with rope lashing | 128×384 |
+| `steps-small.png`, `steps-medium.png`, `steps-large.png` | mossy stone stairs, rising left to right | 256, 512, 768 wide |
+| `log-hollow.png` | fallen hollow log, moss-covered | 1024×512 |
+| `swing-platform.png` | wooden platform hanging on two chains, chains cut at the top | 512×768 |
+| `crystal-1.png` … `crystal-3.png` | glowing green crystal clusters, different shapes | 384×384 |
+| `fern-1.png` … `fern-3.png` | ferns, different sizes | 384×384 |
+| `lantern-stone.png` | stone lantern with a warm light inside | 256×384 |
+| `mushrooms.png` | small glowing mushroom cluster | 256×256 |
+
+## 15. Effects sprites
+
+**File:** one sheet, `fx.png`, at least 2048×2048, transparent, each sprite separate with space around it.
+
+- **Dirt clods** ×4: small earth chunks.
+- **Rock chips** ×3: small grey stone shards.
+- **Dust puff** ×1: soft round dust cloud.
+- **Leaves** ×3: single falling leaves.
+- **Firefly glow** ×1: soft yellow-green glow dot.
+- **Sparkle** ×1: four-point star glint.
+- **Explosion** ×6 frames in a row: flash, fireball, smoke, dissipating. Cartoon style as on the poses sheet.
+- **Water splash** ×4 frames in a row.
+
+## 16. Skill card portraits
+
+**File:** `skill-climber.png` … `skill-digger.png` (8 files), each 512×512.
+
+**Content:** the critter performing each skill, framed like the cards in mockup 2: waist-up or full body,
+same zoom and background for all 8. Background: a soft parchment/cream vignette (opaque). Skills:
+climber (on a rock face), floater (with umbrella), bomber (holding the bomb), blocker (arms out, STOP
+badge), builder (hammer and planks), basher (punching a rock), miner (pickaxe swinging down diagonally),
+digger (pickaxe digging straight down).
+
+## 17. HUD kit
+
+**Files:** separate transparent PNGs, at 2× size (for HiDPI). Style: slim wood-and-brass trim on dark
+glass, between the two HUD mockups.
+
+- `panel-top.png`: top bar background, 9-slice friendly (fixed corners, stretchable middle), 1024×128.
+- `panel-bottom.png`: bottom bar background, same rules, 1024×256.
+- `card-frame.png`, `card-frame-active.png`: skill card frame; the active one has the cyan glow. 256×320.
+- `button-round.png`, `button-round-pressed.png`: round brass button, 192×192.
+- Icons, 128×128, single colour (cream `#F3E6C8`) on transparency: pause, play, fast-forward, nuke,
+  restart, levels/map, close, plus, minus, clock.
+
+---
+
+## Later phases
+
+For each later world (Dirt, Temple, Palace, Underworld, Crystal), the same set as #4–#15: surface
+material, cut material, top strip, underside strip, two backdrop layers, entrance, exit arch, traps with
+frames, props and effects. I'll request these when Phase 4 starts.
