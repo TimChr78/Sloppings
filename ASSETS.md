@@ -8,7 +8,7 @@ as in the **File** line, and tick them off.
 
 | # | Asset | State |
 | --- | --- | --- |
-| 1 | Critter parts | ✅ received 2000×1125; packed into `public/assets/critter/critter.png`. Head redo wanted: R1 |
+| 1 | Critter parts | ✅ received 2000×1125 (plenty of resolution); packed into `public/assets/critter/critter-*.png`. Head redo wanted: R1 |
 | 2 | Critter faces | ✅ received; works, but faked: one eye per expression is used twice. Redo wanted: R2 |
 | 3 | Critter props | ✅ received; umbrella and STOP badge were cropped by hand. Redo wanted: R3 |
 | 4 | Forest rock | ✅ received 2000², seams blended by pipeline. Optional redo: R5 |
@@ -71,15 +71,22 @@ neighbours were cut into them and had to be cleaned out.
 **≥ 60 px of empty transparency around every prop** and nothing overlapping. The open umbrella needs
 the most room: put it in its own corner.
 
-### R4. Critter parts at full size (optional)
+### R4. Forearms with elbow joints (optional)
 
-**File:** `critter-parts.png`, at least 2048×2048 (delivered: 2000×1125).
+**File:** `critter-forearms.png`, any size where the critter would be about 1200 px tall (as in #1),
+transparent.
 
-Only if it comes cheap: the same parts at higher resolution, ≥ 40 px apart. Also note: the delivered
-"forearm" pieces (7, 9) are whole arms, shoulder to paw, so the game uses them as rigid one-piece arms
-and ignores the upper-arm pieces (6, 8). That works; for bendable elbows a redo would need 7 and 9 drawn
-as **elbow to fingertips only**. The game currently shows
-the critter small, so this matters mainly for close zoom and 4K.
+**Why:** the delivered "forearm" pieces (7, 9 in #1) are whole arms, shoulder to paw with the elbow
+drawn in, so the game uses each as one rigid arm and ignores the upper-arm pieces (6, 8). Arms can
+swing at the shoulder but not bend. That's fine at game size; this is only for nicer swings.
+
+**Content:** the near and far forearm, each **from the elbow to the fingertips only**, matching the
+delivered upper arms (6, 8) in fur, scale and shading. Rounded elbow end so it can rotate under the
+upper arm. ≥ 40 px apart.
+
+Resolution of the parts is **not** an issue: the critter is ~1190 px tall in the delivered sheet and
+is never drawn larger than ~400 px (4K, max zoom). If a large critter is ever needed (menus), send the
+parts split over several images rather than one huge sheet.
 
 ### R5. Forest rock at full size (optional)
 
