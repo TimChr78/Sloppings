@@ -324,6 +324,31 @@ def water() -> None:
         print(f"  forest/{name}.webp {im.width}x{im.height}")
 
 
+# Forest fire (#23): four flame frames and a coal bed, each strip ending on a flat bottom row.
+# Like the water, the art repeats every 1000 px; one period is cut with a cross-faded wrap.
+FIRE_BOTTOMS = {"fire-0": 205, "fire-1": 428, "fire-2": 652, "fire-3": 875, "fire-base": 1098}
+# Tall enough for the glow above the tallest flames; the top rows fade out so nothing is cut flat.
+FIRE_STRIP_H = 210
+FIRE_TOP_FADE = 24
+FIRE_BLEND = 200
+
+
+def fire() -> None:
+    sheet = np.asarray(Image.open(SRC / "forest-fire.png").convert("RGBA")).astype(np.float32)
+    for name, bottom in FIRE_BOTTOMS.items():
+        strip_ = sheet[max(0, bottom - FIRE_STRIP_H) : bottom]
+        strip_ = np.pad(strip_, ((FIRE_STRIP_H - strip_.shape[0], 0), (0, 0), (0, 0)))
+        tile = strip_[:, :WATER_PERIOD].copy()
+        k = np.linspace(0, 1, FIRE_BLEND, dtype=np.float32)
+        k = (k * k * (3 - 2 * k))[None, :, None]
+        tile[:, :FIRE_BLEND] = strip_[:, WATER_PERIOD : WATER_PERIOD + FIRE_BLEND] * (1 - k) + tile[:, :FIRE_BLEND] * k
+        tile[:FIRE_TOP_FADE, :, 3] *= np.linspace(0, 1, FIRE_TOP_FADE, dtype=np.float32)[:, None]
+        im = Image.fromarray(np.clip(tile + 0.5, 0, 255).astype(np.uint8), "RGBA")
+        im = im.resize((1024, round(FIRE_STRIP_H * 1024 / WATER_PERIOD)), Image.LANCZOS)
+        im.save(OUT / "forest" / f"{name}.webp", quality=90, method=6)
+        print(f"  forest/{name}.webp {im.width}x{im.height}")
+
+
 def hud() -> None:
     """HUD kit pieces and skill portraits as separate images for the HTML HUD."""
     out = OUT / "hud"
@@ -503,6 +528,7 @@ def main() -> None:
     material("forest-steel.png", "forest/steel.webp", 1024)
     plank()
     water()
+    fire()
     print("edge strips")
     strip("forest-lip-top.png", "forest/lip-top.webp")
     strip("forest-lip-under.png", "forest/lip-under.webp")
