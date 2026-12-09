@@ -3,11 +3,19 @@ import { BODY_H, BODY_HALF_W, TICK_MS } from '../sim/constants';
 import type { Critter } from '../sim/critter';
 import type { Command, CommandInput, LevelDef, Replay, Skill } from '../sim/level';
 import { World } from '../sim/world';
+import { Atlas } from '../render/atlas';
 import { Backdrop } from '../render/backdrop';
 import { poseCritter } from '../render/critter-anims';
 import { CritterRig, loadCritterAtlas, RIG_HEIGHT, setCritterDetail } from '../render/critter-rig';
+import { Fx } from '../render/fx';
+import { LevelObjectsView } from '../render/level-objects';
 import { TerrainRenderer } from '../render/terrain-renderer';
 import { worldStyle } from '../render/world-styles';
+
+let fxAtlas: Promise<Atlas> | null = null;
+function loadFxAtlas(): Promise<Atlas> {
+  return (fxAtlas ??= Atlas.load('fx/fx.json'));
+}
 
 /** Critter height on screen at default zoom, in CSS px, on a 1080 px tall viewport. */
 const CRITTER_PX_AT_1080 = 80;
@@ -32,7 +40,8 @@ export class GameView {
   onChange: () => void = () => {};
 
   private readonly layer = new Container();
-  private readonly objectsGfx = new Graphics();
+  private objects: LevelObjectsView | null = null;
+  private fx: Fx | null = null;
   /** Hover rings, drawn over the critters. */
   private readonly crittersGfx = new Graphics();
   private readonly crittersLayer = new Container();
@@ -73,7 +82,7 @@ export class GameView {
 
   async load(level: LevelDef, replay?: Replay): Promise<void> {
     const token = ++this.loadToken;
-    const [style] = await Promise.all([worldStyle(level.world), loadCritterAtlas()]);
+    const [style, fxAtlas] = await Promise.all([worldStyle(level.world), loadFxAtlas(), loadCritterAtlas()]);
     if (token !== this.loadToken) return; // a newer load started meanwhile
     this.level = level;
     this.world = new World(level);
@@ -88,7 +97,11 @@ export class GameView {
     this.backdrop?.destroy();
     this.backdrop = new Backdrop(style.backdrop);
     this.app.stage.addChildAt(this.backdrop.container, 0);
-    this.layer.addChild(this.terrainView.container, this.objectsGfx, this.crittersLayer, this.crittersGfx);
+    this.objects?.destroy();
+    this.objects = new LevelObjectsView(style.objects, this.world);
+    this.fx?.destroy();
+    this.fx = new Fx(fxAtlas, this.world.terrain);
+    this.layer.addChild(this.objects.back, this.terrainView.container, this.objects.front, this.crittersLayer, this.fx.container, this.crittersGfx);
     this.zoom = this.defaultZoom();
     this.camX = level.camera?.x ?? 0;
     this.camY = level.camera?.y ?? 0;
@@ -110,13 +123,17 @@ export class GameView {
     this.panWithKeys(dtMs);
     const w = this.world;
     if (!w) return;
-    if (!this.paused && !w.result) {
+    const running = !this.paused && !w.result;
+    if (running) {
       this.acc += Math.min(dtMs, 100) * this.speed;
       let steps = 0;
       while (this.acc >= TICK_MS && steps < MAX_STEPS_PER_FRAME && !w.result) {
         this.feedPlayback();
         w.step();
-        w.drainEvents(); // Phase 1: particles and audio consume these.
+        for (const e of w.drainEvents()) {
+          this.fx?.event(e);
+          if (e.type === 'sound' && e.name === 'saved') this.objects?.flareExit(e.x, e.y);
+        }
         this.acc -= TICK_MS;
         steps++;
       }
@@ -124,7 +141,11 @@ export class GameView {
     }
     this.terrainView?.sync();
     const alpha = this.paused || w.result ? 1 : Math.min(1, this.acc / TICK_MS);
-    this.drawObjects();
+    // Effects run on game time, so they freeze with pause and speed up with fast-forward; they
+    // keep playing after the level ends (the last critter's explosion ends it).
+    const fxDt = this.paused ? 0 : (Math.min(dtMs, 100) * this.speed) / 1000;
+    this.objects?.update(w, fxDt);
+    this.fx?.update(fxDt, { x: this.camX, y: this.camY, w: this.app.screen.width / this.zoom, h: this.app.screen.height / this.zoom });
     this.drawCritters(alpha);
     this.layer.scale.set(this.zoom);
     this.layer.position.set(-this.camX * this.zoom, -this.camY * this.zoom);
@@ -145,37 +166,6 @@ export class GameView {
   }
 
   // ---- drawing ----------------------------------------------------------------
-
-  private drawObjects(): void {
-    const g = this.objectsGfx.clear();
-    const now = performance.now() / 1000;
-    for (const o of this.world.objects) {
-      const d = o.def;
-      switch (d.type) {
-        case 'entrance':
-          g.roundRect(d.x - 18, d.y - 46, 36, 16, 4).fill(0x6b4a2b).stroke({ width: 2, color: 0x3a2716 });
-          break;
-        case 'exit': {
-          const cx = d.x + d.w / 2;
-          const cy = d.y + d.h / 2 - 4;
-          g.ellipse(cx, cy, d.w * 0.75, d.h * 0.8).fill({ color: 0x2f7bff, alpha: 0.35 });
-          g.ellipse(cx, cy, d.w * 0.5 * (0.85 + 0.15 * Math.sin(now * 4)), d.h * 0.6).fill({ color: 0x8fd0ff, alpha: 0.8 });
-          g.rect(d.x - 6, d.y - 10, 6, d.h + 10).fill(0x8a8f86);
-          g.rect(d.x + d.w, d.y - 10, 6, d.h + 10).fill(0x8a8f86);
-          break;
-        }
-        case 'water':
-          g.rect(d.x, d.y, d.w, d.h).fill({ color: 0x3a8fd0, alpha: 0.7 });
-          break;
-        case 'fire':
-          g.rect(d.x, d.y, d.w, d.h).fill({ color: 0xff7a1a, alpha: 0.7 });
-          break;
-        case 'trap':
-          g.rect(d.x, d.y, d.w, d.h).fill({ color: o.busy > 0 ? 0x803030 : 0xd04040, alpha: 0.8 });
-          break;
-      }
-    }
-  }
 
   /** Poses each critter's rig at its interpolated position; rigs are created and dropped with their critters. */
   private drawCritters(alpha: number): void {

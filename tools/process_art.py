@@ -67,6 +67,30 @@ FACE_SPLIT = {140: 245, 600: 285}
 # The parts-sheet head has no nose: take it from the reference head.
 CRITTER_NOSE = (488, 588, 566, 650)
 
+# Forest objects. Both entrance states share one camera: the open half sits
+# ENTRANCE_SHIFT px to the right of the closed half on the source sheet.
+ENTRANCE_BOXES = {"entrance-closed": (240, 0, 900, 1000), "entrance-open": (1100, 0, 1760, 1110)}
+ENTRANCE_SHIFT = 860
+# Rows of the closed entrance that hold only chain; one link period, tiled upward in-game.
+ENTRANCE_CHAIN = (340, 0, 800, 60)
+EXIT_BOXES = {"exit-arch": (40, 150, 1120, 990), "vortex": (1150, 190, 1910, 950)}
+
+# Effects sheet: loose particles are split into one sprite per blob;
+# animations keep each frame whole.
+FX_PARTICLES = {
+    "dirt": (30, 50, 340, 360),
+    "rock": (380, 50, 690, 360),
+    "dust": (695, 50, 1040, 360),
+    "leaf": (1050, 50, 1340, 360),
+    "firefly": (1350, 50, 1660, 360),
+    "sparkle": (1665, 50, 1970, 360),
+}
+FX_GLOWS = {"dust", "firefly", "sparkle"}
+FX_FRAMES = {
+    "explosion": [(40, 380, 250, 780), (250, 380, 518, 780), (518, 380, 862, 780), (862, 380, 1232, 780), (1232, 380, 1600, 780), (1600, 380, 1980, 780)],
+    "splash": [(40, 790, 450, 1115), (450, 790, 950, 1115), (950, 790, 1500, 1115), (1500, 790, 1960, 1115)],
+}
+
 
 def seamless(img: np.ndarray, axes: tuple[int, ...], band: float = 0.18) -> np.ndarray:
     """Cross-fades each edge band with the image rolled by half, so the wrap is continuous."""
@@ -174,6 +198,69 @@ def oval(p: tuple[np.ndarray, int, int]) -> tuple[np.ndarray, int, int]:
     return img, sx, sy
 
 
+def blobs(img: np.ndarray, box: tuple[int, int, int, int], min_area: int, floor: int) -> list[tuple[np.ndarray, int, int]]:
+    """Every separate sprite inside a box (blobs grown a little so a leaf and its stem stay one piece)."""
+    x0, y0, x1, y1 = box
+    sub = clean_alpha(img[y0:y1, x0:x1], floor=floor, min_blob=30)
+    grown = ndimage.binary_dilation(sub[..., 3] > 0, iterations=6)
+    lab, n = ndimage.label(grown)
+    out = []
+    for i, sl in enumerate(ndimage.find_objects(lab), start=1):
+        mask = lab[sl] == i
+        piece = sub[sl].copy()
+        piece[~mask] = 0
+        if (piece[..., 3] > 128).sum() < min_area:
+            continue
+        ys, xs = np.nonzero(piece[..., 3])
+        piece = piece[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+        out.append((piece, x0 + sl[1].start + int(xs.min()), y0 + sl[0].start + int(ys.min())))
+    return sorted(out, key=lambda p: -p[0].shape[0] * p[0].shape[1])
+
+
+def forest_objects() -> None:
+    """Entrance, exit arch (plus a mask of its opening) and portal vortex, at full resolution."""
+    pieces: dict[str, tuple[np.ndarray, int, int]] = {}
+    ent = np.asarray(Image.open(SRC / "forest-entrance.png").convert("RGBA"))
+    for name, box in ENTRANCE_BOXES.items():
+        img, sx, sy = cut(ent, box, 400, False)
+        pieces[name] = (img, sx - (ENTRANCE_SHIFT if name == "entrance-open" else 0), sy)
+    x0, y0, x1, y1 = ENTRANCE_CHAIN
+    pieces["entrance-chain"] = (clean_alpha(ent[y0:y1, x0:x1], min_blob=0), x0, y0)
+    ex = np.asarray(Image.open(SRC / "forest-exit.png").convert("RGBA"))
+    for name, box in EXIT_BOXES.items():
+        pieces[name] = cut(ex, box, 400, True)
+    # The arch's opening: transparent pixels the stone fully encloses. Grown a few px so the
+    # vortex tucks under the stone instead of leaving a seam.
+    arch, ax, ay = pieces["exit-arch"]
+    solid = arch[..., 3] > 100
+    hole = ndimage.binary_fill_holes(solid) & ~solid
+    lab, n = ndimage.label(hole)
+    if n == 0:
+        raise SystemExit("exit arch: no enclosed opening found")
+    sizes = ndimage.sum(hole, lab, range(1, n + 1))
+    hole = ndimage.binary_dilation(lab == int(np.argmax(sizes)) + 1, iterations=6)
+    ys, xs = np.nonzero(hole)
+    mask = np.zeros((*hole.shape, 4), np.uint8)
+    mask[hole] = 255
+    pieces["exit-opening"] = (mask[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1], ax + int(xs.min()), ay + int(ys.min()))
+    pack_atlas(pieces, 0.75, OUT / "forest", "objects", width=2048)
+
+
+def fx_atlas() -> None:
+    """Particle and effect-animation sprites, one sheet at full resolution."""
+    sheet = np.asarray(Image.open(SRC / "fx.png").convert("RGBA"))
+    pieces: dict[str, tuple[np.ndarray, int, int]] = {}
+    for name, box in FX_PARTICLES.items():
+        # Glows are mostly faint alpha: keep it for them, drop it (dust specks) for solid bits.
+        for i, p in enumerate(blobs(sheet, box, 600, 8 if name in FX_GLOWS else 40)):
+            pieces[f"{name}-{i}"] = p
+    for name, boxes in FX_FRAMES.items():
+        for i, box in enumerate(boxes):
+            pieces[f"{name}-{i}"] = cut(sheet, box, 30, False)
+    (OUT / "fx").mkdir(parents=True, exist_ok=True)
+    pack_atlas(pieces, 1.0, OUT / "fx", "fx", width=2048)
+
+
 def critter_atlas() -> None:
     """Packs critter parts, face features and props into one sprite sheet (PixiJS JSON format)."""
     pieces: dict[str, tuple[np.ndarray, int, int]] = {}
@@ -198,14 +285,15 @@ def critter_atlas() -> None:
         pack_atlas(pieces, scale, out, f"critter-{level}")
 
 
-def pack_atlas(pieces: dict[str, tuple[np.ndarray, int, int]], scale: float, out: Path, name_out: str) -> None:
+def pack_atlas(pieces: dict[str, tuple[np.ndarray, int, int]], scale: float, out: Path, name_out: str, width: int = 0) -> None:
     """Downscales every piece with Lanczos, then shelf-packs them tallest first with 2 px padding."""
     scaled = {}
     for name, (img, sx, sy) in pieces.items():
         h, w = img.shape[:2]
         sw, sh = max(1, round(w * scale)), max(1, round(h * scale))
         scaled[name] = (Image.fromarray(img, "RGBA").resize((sw, sh), Image.LANCZOS), w, h, sx, sy)
-    width, pad = max(128, 1 << round(1024 * scale / 0.35 - 1).bit_length()), 2
+    width = width or max(128, 1 << round(1024 * scale / 0.35 - 1).bit_length())
+    pad = 2
     order = sorted(scaled, key=lambda n: -scaled[n][0].height)
     x = y = shelf = 0
     placed = {}
@@ -232,7 +320,7 @@ def pack_atlas(pieces: dict[str, tuple[np.ndarray, int, int]], scale: float, out
     atlas.save(out / f"{name_out}.png", optimize=True)
     meta = {"image": f"{name_out}.png", "size": {"w": width, "h": height}, "scale": "1", "artScale": scale, "format": "RGBA8888"}
     (out / f"{name_out}.json").write_text(json.dumps({"frames": frames, "meta": meta}, indent=1) + "\n")
-    print(f"  critter/{name_out}.png: {len(frames)} frames, {width}x{height} at {scale}x")
+    print(f"  {out.name}/{name_out}.png: {len(frames)} frames, {width}x{height} at {scale}x")
 
 
 def main() -> None:
@@ -240,6 +328,7 @@ def main() -> None:
     print("materials")
     material("forest-rock.png", "forest/rock.webp")
     material("forest-soil.png", "forest/soil.webp")
+    material("forest-steel.png", "forest/steel.webp", 1024)
     print("edge strips")
     strip("forest-lip-top.png", "forest/lip-top.webp")
     strip("forest-lip-under.png", "forest/lip-under.webp")
@@ -248,6 +337,10 @@ def main() -> None:
     backdrop("forest-bg-mid.png", "forest/bg-mid.webp")
     print("critter atlas")
     critter_atlas()
+    print("forest objects")
+    forest_objects()
+    print("effects")
+    fx_atlas()
 
 
 if __name__ == "__main__":

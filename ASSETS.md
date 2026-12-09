@@ -17,8 +17,12 @@ as in the **File** line, and tick them off.
 | 7 | Hanging roots strip | ✅ received 2000×500 |
 | 8 | Forest backdrop far | ✅ received 2000×1125; blended seamless, parallax layer |
 | 9 | Forest backdrop mid | ✅ received 2000×1125 with transparency; parallax layer |
-| 10–17 | | waiting |
-| 18 | Forest steel | waiting (new; the game uses a placeholder) |
+| 10 | Entrance | ✅ received as one 2000×1125 sheet (closed and open side by side); chains are tiled up to the level top in-game |
+| 11 | Exit portal | ✅ received as one 2000×1125 sheet (arch and vortex); the vortex spins behind the arch, masked to its opening |
+| 12–14 | | waiting |
+| 15 | Effects sprites | ✅ received 2000×1125; particles are split into separate sprites, explosion and splash play as animations |
+| 16–17 | | waiting |
+| 18 | Forest steel | ✅ received 1024², seams blended by pipeline |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.
 Lower resolutions than the specs below are fine for now; the pipeline accepts any size.

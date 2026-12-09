@@ -1,0 +1,158 @@
+{
+ "frames": {
+  "entrance-open": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 428,
+    "h": 811
+   },
+   "sourceSize": {
+    "w": 428,
+    "h": 811
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 428,
+    "h": 811
+   },
+   "art": {
+    "w": 571,
+    "h": 1081,
+    "sheetX": 274,
+    "sheetY": 0
+   }
+  },
+  "entrance-closed": {
+   "frame": {
+    "x": 430,
+    "y": 0,
+    "w": 427,
+    "h": 723
+   },
+   "sourceSize": {
+    "w": 427,
+    "h": 723
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 427,
+    "h": 723
+   },
+   "art": {
+    "w": 569,
+    "h": 964,
+    "sheetX": 277,
+    "sheetY": 0
+   }
+  },
+  "exit-arch": {
+   "frame": {
+    "x": 859,
+    "y": 0,
+    "w": 760,
+    "h": 583
+   },
+   "sourceSize": {
+    "w": 760,
+    "h": 583
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 760,
+    "h": 583
+   },
+   "art": {
+    "w": 1013,
+    "h": 777,
+    "sheetX": 74,
+    "sheetY": 183
+   }
+  },
+  "vortex": {
+   "frame": {
+    "x": 0,
+    "y": 813,
+    "w": 559,
+    "h": 545
+   },
+   "sourceSize": {
+    "w": 559,
+    "h": 545
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 559,
+    "h": 545
+   },
+   "art": {
+    "w": 745,
+    "h": 727,
+    "sheetX": 1161,
+    "sheetY": 212
+   }
+  },
+  "exit-opening": {
+   "frame": {
+    "x": 561,
+    "y": 813,
+    "w": 281,
+    "h": 366
+   },
+   "sourceSize": {
+    "w": 281,
+    "h": 366
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 281,
+    "h": 366
+   },
+   "art": {
+    "w": 375,
+    "h": 488,
+    "sheetX": 390,
+    "sheetY": 359
+   }
+  },
+  "entrance-chain": {
+   "frame": {
+    "x": 844,
+    "y": 813,
+    "w": 345,
+    "h": 45
+   },
+   "sourceSize": {
+    "w": 345,
+    "h": 45
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 345,
+    "h": 45
+   },
+   "art": {
+    "w": 460,
+    "h": 60,
+    "sheetX": 340,
+    "sheetY": 0
+   }
+  }
+ },
+ "meta": {
+  "image": "objects.png",
+  "size": {
+   "w": 2048,
+   "h": 2048
+  },
+  "scale": "1",
+  "artScale": 0.75,
+  "format": "RGBA8888"
+ }
+}
