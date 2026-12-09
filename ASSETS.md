@@ -101,37 +101,36 @@ parts split over several images rather than one huge sheet.
 
 ### R6. Beanie and goggles made for the rig (replaces the beanie and goggles of R4)
 
-**Files:** `critter-headwear-worn.png` and `critter-headwear.png`, both 2000×2000, transparent.
+**File:** `critter-headwear.png`, 2000×2000, transparent, plus `critter-headwear-worn.png` (any size).
 
-**What was wrong:** the R4 beanie and goggles were drawn as loose objects, not as something worn.
-The beanie is tilted and shows its dark inside, so the game cuts the inside away along a guessed line
-and splits the crown off by another guess. The goggles are seen from above at their own angle, so
-on the head they look stuck on rather than resting on the cuff.
+**What was wrong:** the R4 beanie and goggles were drawn as loose objects lying at their own angle, not
+as something worn. The beanie shows its dark inside, so the game had to guess where to cut it, and the
+goggles are seen from above, so on the head they look stuck on.
 
-**Content:** a knitted beanie and brass goggles, **drawn on the R4 head**: same side profile facing
-right, same scale, same palette and knit as before (ochre `#E0A03A`, leather `#6B3E22`, brass `#C9A04A`).
+**Look:** the same knitted ochre beanie with a pom-pom and the same brass-and-leather goggles, same
+painterly style as R4. Seen **exactly from the side, facing right**, as if worn by the R4 head, at the
+scale of the R4 head (the beanie about 500 px wide).
 
-1. `critter-headwear-worn.png`: the **R4 head exactly where it sits on `critter-parts.png`**
-   (same pixel position and size; copy the head layer across) wearing the beanie and goggles.
-   This is the placement reference; it is not used in the game.
-2. `critter-headwear.png`: the same canvas, the head removed, and the pieces below each **in exactly
-   the position they have in the worn image** (so they line up when the two images are stacked), but
-   pulled apart if they overlap: then move each piece straight up by a whole number of 100 px and say
-   by how much. Separate pieces, ≥ 40 px apart:
-   - **Cuff:** the folded band only. It wraps around the skull and sits low: across the forehead just
-     above the brow, covering the top (near) ear completely, and down the back of the head to about
-     the top of the rear ear. Its bottom edge follows the head; **no inside of the hat showing**
-     anywhere.
-   - **Crown with pom-pom:** the knitted top above the cuff, tilted slightly back. Continue its knit
-     **~60 px down below where the cuff covers it**; that part is hidden behind the cuff and lets the
-     crown sway without opening a gap.
-   - **Goggles:** resting on the front-upper slope of the cuff, tipped forward to follow it; seen
-     from the side, so one lens shows (the far one at most as a sliver behind it). The strap runs
-     back along the cuff. Draw the **strap's back half as a separate piece** (the part that
-     disappears behind the head), so the game can put it behind the beanie.
-   - **Rear ear (optional):** the ear at the back of the head, whole, the way it would look with the
-     cuff over its base, so only its tip peeks out behind the cuff. If skipped, the game keeps the
-     one cut from the R4 head.
+**Pieces on `critter-headwear.png`**, each separate with ≥ 60 px of clear space around it:
+
+1. **Cuff:** only the folded-up band, seen from the side as it sits on a head: a thick curved band,
+   higher at the back, sloping down to the forehead at the front. The bottom edge curves like the
+   skull under it. **No inside of the hat** anywhere: the head fills the hole, so the band's bottom is
+   just its knitted edge.
+2. **Crown with pom-pom:** the knitted top that sticks up out of the cuff, slouching slightly
+   backwards, the pom-pom at the back. Its bottom continues as plain knit **about 60 px below the
+   line where the cuff would cover it**, cut off straight. That strip hides behind the cuff and lets
+   the crown sway without a gap.
+3. **Goggles front:** side view of the goggles pushed up onto a hat: the near lens and its brass rim
+   facing right and a little forward, tipped forward as if resting on the cuff's front slope, the
+   strap leaving it backwards. The far lens, if visible at all, only as a sliver behind.
+4. **Goggles strap, back half:** the rest of the leather strap as it runs back along the cuff and
+   round the back of the head, separate, so the game can put it behind the head.
+5. **Rear ear (optional):** the R4 head's back ear, whole, as its own piece.
+
+**`critter-headwear-worn.png`:** the R4 head wearing the pieces, cuff low across the forehead just
+above the brow and covering the top ear, rear ear tip peeking out behind the cuff, goggles on the
+cuff's front slope. Only used to place the pieces; the head can be repainted roughly.
 
 ### R5. Forest rock at full size (optional)
 
