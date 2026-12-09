@@ -3,7 +3,8 @@ import { BODY_H, BODY_HALF_W, TICK_MS } from '../sim/constants';
 import type { Critter } from '../sim/critter';
 import type { Command, CommandInput, LevelDef, Replay, Skill } from '../sim/level';
 import { World } from '../sim/world';
-import { TerrainView } from './terrain-view';
+import { TerrainRenderer } from '../render/terrain-renderer';
+import { worldStyle } from '../render/world-styles';
 
 /** Critter height on screen at default zoom, in CSS px, on a 1080 px tall viewport. */
 const CRITTER_PX_AT_1080 = 60;
@@ -31,7 +32,8 @@ export class GameView {
   private readonly backdrop = new Graphics();
   private readonly objectsGfx = new Graphics();
   private readonly crittersGfx = new Graphics();
-  private terrainView: TerrainView | null = null;
+  private terrainView: TerrainRenderer | null = null;
+  private loadToken = 0;
   private acc = 0;
   private zoom = 1;
   private camX = 0;
@@ -51,7 +53,8 @@ export class GameView {
       antialias: true,
       autoDensity: true,
       resolution: Math.min(window.devicePixelRatio || 1, 3),
-      preference: 'webgpu',
+      // Terrain shaders are GLSL for now; WebGL2 runs everywhere we target.
+      preference: 'webgl',
     });
     parent.appendChild(app.canvas);
     const view = new GameView(app);
@@ -61,15 +64,18 @@ export class GameView {
     return view;
   }
 
-  load(level: LevelDef, replay?: Replay): void {
+  async load(level: LevelDef, replay?: Replay): Promise<void> {
+    const token = ++this.loadToken;
+    const style = await worldStyle(level.world);
+    if (token !== this.loadToken) return; // a newer load started meanwhile
     this.level = level;
     this.world = new World(level);
     this.playback = replay ? [...replay.commands].sort((a, b) => a.tick - b.tick) : null;
     this.acc = 0;
     this.paused = false;
     this.layer.removeChildren();
-    this.terrainView?.container.destroy({ children: true, texture: true, textureSource: true });
-    this.terrainView = new TerrainView(this.world.terrain);
+    this.terrainView?.destroy();
+    this.terrainView = new TerrainRenderer(this.world.terrain, style);
     this.drawBackdrop();
     this.layer.addChild(this.backdrop, this.terrainView.container, this.objectsGfx, this.crittersGfx);
     this.zoom = this.defaultZoom();

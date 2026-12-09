@@ -1,0 +1,89 @@
+{
+  "source": "critter-parts.png",
+  "pieces": {
+    "head": {
+      "w": 395,
+      "h": 429,
+      "sheetX": 117,
+      "sheetY": 76
+    },
+    "beanie": {
+      "w": 404,
+      "h": 352,
+      "sheetX": 663,
+      "sheetY": 66
+    },
+    "ear-near": {
+      "w": 156,
+      "h": 162,
+      "sheetX": 1199,
+      "sheetY": 164
+    },
+    "ear-far": {
+      "w": 128,
+      "h": 149,
+      "sheetX": 1463,
+      "sheetY": 170
+    },
+    "torso": {
+      "w": 353,
+      "h": 448,
+      "sheetX": 136,
+      "sheetY": 571
+    },
+    "arm-upper-near": {
+      "w": 159,
+      "h": 227,
+      "sheetX": 611,
+      "sheetY": 485
+    },
+    "arm-lower-near": {
+      "w": 202,
+      "h": 298,
+      "sheetX": 850,
+      "sheetY": 492
+    },
+    "arm-upper-far": {
+      "w": 155,
+      "h": 218,
+      "sheetX": 1163,
+      "sheetY": 486
+    },
+    "arm-lower-far": {
+      "w": 220,
+      "h": 292,
+      "sheetX": 1406,
+      "sheetY": 490
+    },
+    "leg-upper-near": {
+      "w": 182,
+      "h": 233,
+      "sheetX": 608,
+      "sheetY": 785
+    },
+    "leg-lower-near": {
+      "w": 181,
+      "h": 233,
+      "sheetX": 871,
+      "sheetY": 845
+    },
+    "leg-upper-far": {
+      "w": 188,
+      "h": 225,
+      "sheetX": 1153,
+      "sheetY": 786
+    },
+    "leg-lower-far": {
+      "w": 187,
+      "h": 232,
+      "sheetX": 1412,
+      "sheetY": 839
+    },
+    "tail": {
+      "w": 214,
+      "h": 139,
+      "sheetX": 1673,
+      "sheetY": 850
+    }
+  }
+}

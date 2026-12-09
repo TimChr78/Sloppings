@@ -4,6 +4,22 @@ Phase 1 (Forest vertical slice) needs the assets below. They can be made in any 
 unblock the most work. Drop files in `art/incoming/` (git-ignored) or attach them in chat, named
 as in the **File** line, and tick them off.
 
+## Status
+
+| # | Asset | State |
+| --- | --- | --- |
+| 1 | Critter parts | ✅ received 2000×1125; in game pipeline (`public/assets/critter/parts/`) |
+| 2 | Critter faces | ✅ received; note: head is 3/4 view, faces are one-eye sets, composed into two eyes at rig time |
+| 3 | Critter props | ✅ received |
+| 4 | Forest rock | ✅ received 2000², seams blended by pipeline; 2048²+ wanted later |
+| 5 | Forest soil | ✅ received 2000², seams blended by pipeline |
+| 6 | Grass lip strip | ✅ received 2000×500 |
+| 7 | Hanging roots strip | ✅ received 2000×500 |
+| 8–17 | | waiting |
+
+Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.
+Lower resolutions than the specs below are fine for now; the pipeline accepts any size.
+
 ## Rules for every asset
 
 - **PNG**, 8-bit RGBA. No text, labels, borders, grids, watermarks or UI frames in the image.
