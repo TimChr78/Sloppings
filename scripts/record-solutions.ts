@@ -31,6 +31,38 @@ const POLICIES: Record<string, Policy> = {
       if (c) w.assign(c.id, 'builder');
     }
   },
+  // Turn the crowd back from the pond with a blocker, then bash through the wall to the exit.
+  'forest-03': (w) => {
+    if (w.skills.blocker === 2) {
+      const c = w.critters.find((c) => c.state === 'walk' && c.dir === 1 && c.x >= 640 && c.x <= 650);
+      if (c) w.assign(c.id, 'blocker');
+    } else if (w.skills.basher === 2) {
+      const c = w.critters.find((c) => c.state === 'walk' && c.dir === -1 && c.x >= 206 && c.x <= 214);
+      if (c) w.assign(c.id, 'basher');
+    } else if (w.released === w.level.total && w.critters.every((c) => !c.alive || c.state === 'block')) {
+      w.nuke(); // only the blocker is left
+    }
+  },
+  // Mine from the dip under the wall and the fire into the cave (building or bashing over the wall leads into the fire).
+  'forest-04': (w) => {
+    if (w.skills.miner === 0) return;
+    const c = w.critters.find((c) => c.state === 'walk' && c.dir === 1 && c.y === 460 && c.x >= 686 && c.x <= 694);
+    if (c) w.assign(c.id, 'miner');
+  },
+  // Bridge the stream while a blocker holds the crowd, then blow the blocker up to let them over.
+  'forest-05': (w) => {
+    if (w.skills.builder === 2) {
+      const c = w.critters.find((c) => c.state === 'walk' && c.dir === 1 && c.x >= 684 && c.x <= 692);
+      if (c) w.assign(c.id, 'builder');
+    } else if (w.skills.blocker === 1) {
+      const c = w.critters.find((c) => c.state === 'walk' && c.dir === 1 && c.x >= 620 && c.x <= 630);
+      if (c) w.assign(c.id, 'blocker');
+    } else if (w.skills.bomber === 1) {
+      const builder = w.critters.find((c) => c.state === 'build' || c.state === 'shrug');
+      const blocker = w.critters.find((c) => c.state === 'block');
+      if (!builder && blocker) w.assign(blocker.id, 'bomber');
+    }
+  },
 };
 
 const root = join(import.meta.dirname, '..', 'levels');

@@ -1,0 +1,38 @@
+{
+  "id": "forest-04",
+  "name": "Ember Path",
+  "world": "forest",
+  "tier": "trail",
+  "width": 1500,
+  "height": 640,
+  "seed": 4,
+  "total": 20,
+  "required": 17,
+  "releaseRate": 45,
+  "timeLimit": 300,
+  "skills": { "miner": 1, "builder": 1, "basher": 1 },
+  "terrain": [
+    { "op": "rect", "mat": "steel", "x": 0, "y": 0, "w": 24, "h": 520 },
+    { "op": "rect", "mat": "steel", "x": 1476, "y": 0, "w": 24, "h": 520 },
+    { "op": "rect", "mat": "soil", "x": 0, "y": 440, "w": 1500, "h": 200 },
+    { "op": "rect", "mat": "rock", "x": 0, "y": 600, "w": 1500, "h": 40 },
+    { "op": "poly", "mat": "soil", "points": [[570, 440], [620, 460], [700, 460], [700, 440]], "erase": true },
+    { "op": "rect", "mat": "soil", "x": 900, "y": 530, "w": 450, "h": 70, "erase": true },
+    { "op": "ellipse", "mat": "soil", "cx": 1125, "cy": 532, "rx": 225, "ry": 22, "erase": true },
+    { "op": "poly", "mat": "rock", "points": [[1000, 440], [1060, 400], [1120, 392], [1180, 410], [1240, 440]] }
+  ],
+  "objects": [
+    { "type": "entrance", "x": 300, "y": 390 },
+    { "type": "exit", "x": 1250, "y": 572, "w": 24, "h": 28 },
+    { "type": "fire", "x": 760, "y": 416, "w": 80, "h": 24 }
+  ],
+  "camera": { "x": 0, "y": 200 },
+  "decor": [
+    { "name": "fern", "x": 120, "y": 440, "h": 28 },
+    { "name": "log", "x": 520, "y": 440, "h": 22 },
+    { "name": "mushrooms", "x": 640, "y": 440, "h": 12, "front": true },
+    { "name": "crystal", "x": 1010, "y": 600, "h": 20 },
+    { "name": "lantern", "x": 1330, "y": 600, "h": 34 },
+    { "name": "fern", "x": 1400, "y": 440, "h": 26, "flip": true }
+  ]
+}

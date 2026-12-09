@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "level": "forest-03",
+  "commands": [
+    {
+      "tick": 276,
+      "type": "assign",
+      "critter": 1,
+      "skill": "blocker"
+    },
+    {
+      "tick": 744,
+      "type": "assign",
+      "critter": 2,
+      "skill": "basher"
+    },
+    {
+      "tick": 1763,
+      "type": "nuke"
+    }
+  ]
+}
