@@ -288,57 +288,9 @@
     "sheetY": 1512
    }
   },
-  "parts/beanie-crown": {
-   "frame": {
-    "x": 517,
-    "y": 280,
-    "w": 161,
-    "h": 115
-   },
-   "sourceSize": {
-    "w": 161,
-    "h": 115
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 161,
-    "h": 115
-   },
-   "art": {
-    "w": 459,
-    "h": 330,
-    "sheetX": 802,
-    "sheetY": 97
-   }
-  },
-  "parts/beanie-cuff": {
-   "frame": {
-    "x": 680,
-    "y": 280,
-    "w": 168,
-    "h": 115
-   },
-   "sourceSize": {
-    "w": 168,
-    "h": 115
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 168,
-    "h": 115
-   },
-   "art": {
-    "w": 481,
-    "h": 328,
-    "sheetX": 802,
-    "sheetY": 205
-   }
-  },
   "parts/leg-upper-near": {
    "frame": {
-    "x": 850,
+    "x": 517,
     "y": 280,
     "w": 83,
     "h": 114
@@ -362,8 +314,8 @@
   },
   "parts/arm-lower-near": {
    "frame": {
-    "x": 0,
-    "y": 423,
+    "x": 602,
+    "y": 280,
     "w": 112,
     "h": 113
    },
@@ -384,10 +336,34 @@
     "sheetY": 1005
    }
   },
+  "parts/beanie-crown": {
+   "frame": {
+    "x": 716,
+    "y": 280,
+    "w": 141,
+    "h": 107
+   },
+   "sourceSize": {
+    "w": 141,
+    "h": 107
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 141,
+    "h": 107
+   },
+   "art": {
+    "w": 403,
+    "h": 307,
+    "sheetX": 537,
+    "sheetY": 344
+   }
+  },
   "parts/arm-upper-near": {
    "frame": {
-    "x": 114,
-    "y": 423,
+    "x": 859,
+    "y": 280,
     "w": 70,
     "h": 107
    },
@@ -410,8 +386,8 @@
   },
   "parts/arm-upper-far": {
    "frame": {
-    "x": 186,
-    "y": 423,
+    "x": 931,
+    "y": 280,
     "w": 65,
     "h": 106
    },
@@ -434,7 +410,7 @@
   },
   "props/bomb": {
    "frame": {
-    "x": 253,
+    "x": 0,
     "y": 423,
     "w": 85,
     "h": 106
@@ -458,7 +434,7 @@
   },
   "parts/leg-upper-far": {
    "frame": {
-    "x": 340,
+    "x": 87,
     "y": 423,
     "w": 88,
     "h": 105
@@ -480,33 +456,9 @@
     "sheetY": 1209
    }
   },
-  "parts/goggles": {
-   "frame": {
-    "x": 430,
-    "y": 423,
-    "w": 174,
-    "h": 102
-   },
-   "sourceSize": {
-    "w": 174,
-    "h": 102
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 174,
-    "h": 102
-   },
-   "art": {
-    "w": 497,
-    "h": 291,
-    "sheetX": 1372,
-    "sheetY": 190
-   }
-  },
   "parts/arm-lower-far": {
    "frame": {
-    "x": 606,
+    "x": 177,
     "y": 423,
     "w": 94,
     "h": 98
@@ -530,7 +482,7 @@
   },
   "props/spark": {
    "frame": {
-    "x": 702,
+    "x": 273,
     "y": 423,
     "w": 97,
     "h": 97
@@ -552,9 +504,57 @@
     "sheetY": 701
    }
   },
+  "parts/beanie-cuff": {
+   "frame": {
+    "x": 372,
+    "y": 423,
+    "w": 132,
+    "h": 89
+   },
+   "sourceSize": {
+    "w": 132,
+    "h": 89
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 132,
+    "h": 89
+   },
+   "art": {
+    "w": 378,
+    "h": 254,
+    "sheetX": 581,
+    "sheetY": 458
+   }
+  },
+  "parts/goggles": {
+   "frame": {
+    "x": 506,
+    "y": 423,
+    "w": 144,
+    "h": 83
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 83
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 83
+   },
+   "art": {
+    "w": 411,
+    "h": 237,
+    "sheetX": 1045,
+    "sheetY": 424
+   }
+  },
   "face/scared-eye": {
    "frame": {
-    "x": 801,
+    "x": 652,
     "y": 423,
     "w": 43,
     "h": 64
@@ -578,7 +578,7 @@
   },
   "face/surprised-eye": {
    "frame": {
-    "x": 846,
+    "x": 697,
     "y": 423,
     "w": 33,
     "h": 62
@@ -602,7 +602,7 @@
   },
   "parts/ear-rear": {
    "frame": {
-    "x": 881,
+    "x": 732,
     "y": 423,
     "w": 49,
     "h": 60
@@ -626,7 +626,7 @@
   },
   "face/neutral-eye": {
    "frame": {
-    "x": 932,
+    "x": 783,
     "y": 423,
     "w": 31,
     "h": 52
@@ -650,7 +650,7 @@
   },
   "face/happy-eye": {
    "frame": {
-    "x": 965,
+    "x": 816,
     "y": 423,
     "w": 44,
     "h": 49
@@ -674,8 +674,8 @@
   },
   "face/pain-eye": {
    "frame": {
-    "x": 0,
-    "y": 538,
+    "x": 862,
+    "y": 423,
     "w": 55,
     "h": 44
    },
@@ -698,8 +698,8 @@
   },
   "props/plank": {
    "frame": {
-    "x": 57,
-    "y": 538,
+    "x": 0,
+    "y": 531,
     "w": 119,
     "h": 40
    },
@@ -722,8 +722,8 @@
   },
   "face/determined-eye": {
    "frame": {
-    "x": 178,
-    "y": 538,
+    "x": 121,
+    "y": 531,
     "w": 44,
     "h": 36
    },

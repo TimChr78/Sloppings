@@ -168,13 +168,14 @@ const SKELETON: BoneDef = {
                     {
                       name: 'beanie',
                       frame: 'parts/beanie-cuff',
-                      joint: [960, 400],
-                      at: [342, 240],
+                      joint: [775, 628],
+                      at: [382, 284],
+                      scale: [1.1, 1.1],
                       rot: 9,
                       children: [
-                        { name: 'beanieCrown', frame: 'parts/beanie-crown', joint: [1040, 236], at: [1040, 236], rot: -4 },
+                        { name: 'beanieCrown', frame: 'parts/beanie-crown', joint: [770, 514], at: [770, 514], rot: -4 },
                         'self',
-                        { name: 'goggles', frame: 'parts/goggles', joint: [1620, 335], at: [1178, 330], scale: [0.44, 0.44], rot: 36 },
+                        { name: 'goggles', frame: 'parts/goggles', joint: [1355, 505], at: [896, 512], scale: [0.6, 0.6], rot: 12 },
                       ],
                     },
                     { name: 'overhead', at: [330, -120] },

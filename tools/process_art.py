@@ -26,8 +26,6 @@ OUT = ROOT / "public" / "assets"
 CRITTER_PARTS = {
     # Side-profile parts sheet (R4). Limbs are split at elbows and knees.
     "head": (130, 140, 680, 670),
-    "beanie": (790, 85, 1295, 545),
-    "goggles": (1360, 178, 1880, 492),
     "torso": (548, 600, 1212, 1560),
     "arm-upper-near": (1260, 686, 1481, 1003),
     "arm-lower-near": (1277, 1003, 1620, 1339),
@@ -41,18 +39,17 @@ CRITTER_PARTS = {
 # The near thigh is drawn overlapping the torso's hip: it is cut out of the torso
 # with this shape (an ellipse for its rounded top over a box for the rest).
 NEAR_THIGH = {"cx": 834, "cy": 1352, "rx": 119, "ry": 130, "bottom": 1560}
-# The beanie is drawn tilted, showing its dark inside below the cuff; worn, the
-# head fills that. Everything below this line (the cuff's lower edge) is removed.
-BEANIE_CUFF_EDGE = [(880, 532), (930, 474), (1000, 414), (1060, 374), (1120, 348), (1180, 337), (1250, 332), (1300, 330)]
 # Behind the thigh the torso gets dark fur, so a swinging leg never shows a hole.
 HIP_SOCKET = {"cx": 834, "cy": 1300, "rx": 112, "ry": 105, "rgb": (124, 84, 52)}
 # The ear at the back of the head is cut out so it can sit behind the head (and behind the
 # beanie's cuff, with only its tip peeking out). The hole is filled with fur; the cuff covers it.
 EAR_REAR = {"cx": 226, "cy": 252, "rx": 84, "ry": 92, "rgb": (176, 128, 84)}
+# Headwear (R6), drawn to be worn: the whole beanie and the goggles with their strap.
+HEADWEAR = {"beanie": (520, 325, 980, 730), "goggles": (1030, 405, 1475, 680)}
 # Where the beanie's crown meets the top of the folded cuff. The crown is cut off above this
 # line (plus an overlap that stays hidden behind the cuff), so it can sway on its own.
-BEANIE_CROWN_EDGE = [(790, 405), (809, 394), (851, 366), (894, 316), (951, 280), (1016, 244), (1080, 223), (1151, 209), (1209, 205), (1244, 216), (1273, 251), (1300, 300)]
-BEANIE_CROWN_OVERLAP = 28
+BEANIE_CROWN_EDGE = [(520, 640), (582, 621), (645, 586), (707, 546), (770, 514), (832, 486), (870, 471), (901, 458), (920, 458), (950, 470), (980, 470)]
+BEANIE_CROWN_OVERLAP = 30
 CRITTER_PROPS = {
     "pickaxe": (30, 90, 420, 527),
     "hammer": (482, 93, 739, 523),
@@ -360,19 +357,6 @@ def near_thigh(parts: np.ndarray) -> tuple[np.ndarray, np.ndarray, tuple[np.ndar
     return torso, mask, piece
 
 
-def trim_beanie(parts: np.ndarray) -> np.ndarray:
-    """Removes the beanie's visible inside (below the cuff edge), so the head shows there when worn."""
-    out = parts.copy()
-    xs = np.array([p[0] for p in BEANIE_CUFF_EDGE], float)
-    ys = np.array([p[1] for p in BEANIE_CUFF_EDGE], float)
-    x0, y0, x1, y1 = CRITTER_PARTS["beanie"]
-    cols = np.arange(int(xs[0]), x1)
-    edge = np.interp(cols, xs, ys)
-    for c, e in zip(cols, edge):
-        out[int(np.ceil(e)) : y1, c] = 0
-    return out
-
-
 def ear_rear(parts: np.ndarray) -> tuple[np.ndarray, tuple[np.ndarray, int, int]]:
     """Cuts the back ear off the head; returns the head sheet (hole filled with fur) and the ear piece."""
     h, w = parts.shape[:2]
@@ -391,7 +375,7 @@ def ear_rear(parts: np.ndarray) -> tuple[np.ndarray, tuple[np.ndarray, int, int]
 
 
 def beanie_split(beanie: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Splits the (trimmed) beanie sheet into crown and cuff along BEANIE_CROWN_EDGE."""
+    """Splits the headwear sheet's beanie into crown and cuff along BEANIE_CROWN_EDGE."""
     h, w = beanie.shape[:2]
     xs = np.array([p[0] for p in BEANIE_CROWN_EDGE], float)
     ys = np.array([p[1] for p in BEANIE_CROWN_EDGE], float)
@@ -410,13 +394,13 @@ def critter_atlas() -> None:
     parts = np.asarray(Image.open(SRC / "critter-parts.png").convert("RGBA"))
     torso_sheet, _, thigh = near_thigh(parts)
     pieces["parts/leg-upper-near"] = thigh
-    crown_sheet, cuff_sheet = beanie_split(trim_beanie(parts))
     head_sheet, pieces["parts/ear-rear"] = ear_rear(parts)
+    wear = clean_alpha(np.asarray(Image.open(SRC / "critter-headwear.png").convert("RGBA")), min_blob=200)
+    crown_sheet, cuff_sheet = beanie_split(wear)
+    pieces["parts/beanie-crown"] = cut(crown_sheet, HEADWEAR["beanie"], 200, True)
+    pieces["parts/beanie-cuff"] = cut(cuff_sheet, HEADWEAR["beanie"], 200, True)
+    pieces["parts/goggles"] = cut(wear, HEADWEAR["goggles"], 200, True)
     for name, box in CRITTER_PARTS.items():
-        if name == "beanie":
-            pieces["parts/beanie-crown"] = cut(crown_sheet, box, 200, True)
-            pieces["parts/beanie-cuff"] = cut(cuff_sheet, box, 200, True)
-            continue
         src = torso_sheet if name == "torso" else head_sheet if name == "head" else parts
         pieces[f"parts/{name}"] = cut(src, box, 200, True)
     props = np.asarray(Image.open(SRC / "critter-props.png").convert("RGBA"))
