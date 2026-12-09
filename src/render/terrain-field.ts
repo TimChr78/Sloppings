@@ -1,5 +1,5 @@
 import { MAT } from '../sim/materials';
-import type { Terrain } from '../sim/terrain';
+import type { Rect, Terrain } from '../sim/terrain';
 
 /** How far (sim px) surface decorations reach from a surface, each way. */
 export const FIELD_RANGE = 127;
@@ -18,8 +18,22 @@ export const NO_SURFACE = 0;
  * A surface is "natural" if it was there at level start and faces air that
  * was never solid: grass grows on original ledges, not on tunnel floors or
  * builder planks.
+ *
+ * Writes the w×h region at (x0, y0) into `out`, an image `stride` texels wide, with the
+ * region's corner at texel (outX, outY): so a small changed area can be re-packed in place.
+ * Each texel depends only on its own column within FIELD_RANGE above and below.
  */
-export function packTerrain(t: Terrain, x0: number, y0: number, w: number, h: number, out: Uint8Array): void {
+export function packTerrain(
+  t: Terrain,
+  x0: number,
+  y0: number,
+  w: number,
+  h: number,
+  out: Uint8Array,
+  stride = w,
+  outX = 0,
+  outY = 0,
+): void {
   const { width, height, mat, orig } = t;
   const solidAt = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && mat[y * width + x] !== MAT.AIR;
   const origAt = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && orig[y * width + x] === 1;
@@ -33,7 +47,7 @@ export function packTerrain(t: Terrain, x0: number, y0: number, w: number, h: nu
     columnField(x, y0, h, solidAt, naturalTop, naturalUnder, top, under);
     for (let row = 0; row < h; row++) {
       const y = y0 + row;
-      const o = (row * w + col) * 4;
+      const o = ((outY + row) * stride + outX + col) * 4;
       const inside = x >= 0 && y >= 0 && x < width && y < height;
       const i = y * width + x;
       const m = inside ? mat[i] : MAT.AIR;
@@ -43,6 +57,22 @@ export function packTerrain(t: Terrain, x0: number, y0: number, w: number, h: nu
       out[o + 3] = inside ? m * 32 + (orig[i] ? 16 : 0) : 0;
     }
   }
+}
+
+/**
+ * Brings a packed image (`fw`×`fh` texels whose corner is at world (ox, oy)) up to date after
+ * terrain changed inside `r`. A texel depends only on its own column within FIELD_RANGE above
+ * and below, so only the changed columns over that height are re-packed: a dig touches a few
+ * columns instead of whole chunks. Returns false if the change doesn't reach this image.
+ */
+export function repackChange(t: Terrain, r: Rect, ox: number, oy: number, fw: number, fh: number, out: Uint8Array): boolean {
+  const x0 = Math.max(r.x0, ox);
+  const x1 = Math.min(r.x1, ox + fw);
+  const y0 = Math.max(r.y0 - FIELD_RANGE - 1, oy);
+  const y1 = Math.min(r.y1 + FIELD_RANGE + 1, oy + fh);
+  if (x0 >= x1 || y0 >= y1) return false;
+  packTerrain(t, x0, y0, x1 - x0, y1 - y0, out, fw, x0 - ox, y0 - oy);
+  return true;
 }
 
 /**

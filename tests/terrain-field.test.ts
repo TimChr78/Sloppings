@@ -56,3 +56,41 @@ describe('terrain field', () => {
     expect(at(12).a).toBe(16); // dug: air, originally solid
   });
 });
+
+describe('repackChange', () => {
+  it('matches a full re-pack after digs, chunk borders and aprons included', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { World } = await import('../src/sim/world');
+    const { repackChange } = await import('../src/render/terrain-field');
+    const t = new World(JSON.parse(readFileSync('levels/forest-01.json', 'utf8'))).terrain;
+    // 256 px chunks with a 2 px apron, as the renderer lays them out.
+    const chunks: { ox: number; oy: number; fw: number; fh: number; data: Uint8Array }[] = [];
+    for (let y = 0; y < t.height; y += 256)
+      for (let x = 0; x < t.width; x += 256) {
+        const fw = Math.min(256, t.width - x) + 4;
+        const fh = Math.min(256, t.height - y) + 4;
+        const data = new Uint8Array(fw * fh * 4);
+        packTerrain(t, x - 2, y - 2, fw, fh, data);
+        chunks.push({ ox: x - 2, oy: y - 2, fw, fh, data });
+      }
+    t.takeDirty();
+    let seed = 7;
+    const rnd = (n: number) => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n);
+    for (let i = 0; i < 40; i++) {
+      // Holes near chunk borders (x and y multiples of 256) as well as anywhere.
+      const cx = i % 2 ? 256 * (1 + rnd(2)) + rnd(9) - 4 : rnd(t.width);
+      let cy = i % 3 ? 256 + rnd(9) - 4 : rnd(t.height);
+      // Every other hole bites into a natural top surface, whose grass field reaches far up and down.
+      if (i % 2 === 0) for (cy = 0; cy < t.height - 1 && !t.isSolid(cx, cy); cy++);
+      if (i % 4 === 3) t.fill(cx, cy, 12, 3, MAT.PLANK);
+      else t.carveDisc(cx, cy, 3 + rnd(8), 0);
+      const r = t.takeDirty();
+      if (r) for (const c of chunks) repackChange(t, r, c.ox, c.oy, c.fw, c.fh, c.data);
+    }
+    for (const c of chunks) {
+      const fresh = new Uint8Array(c.data.length);
+      packTerrain(t, c.ox, c.oy, c.fw, c.fh, fresh);
+      expect(Buffer.from(c.data).equals(Buffer.from(fresh))).toBe(true);
+    }
+  });
+});
