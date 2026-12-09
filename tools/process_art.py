@@ -61,7 +61,11 @@ CRITTER_FACES = {
         [(c, r) for r in _FACE_ROWS for c in _FACE_COLS],
     )
 }
-CRITTER_FACES["reference-head"] = (60, 230, 660, 900)
+# Each expression box holds one eye (with brow) above a mouth; split them so
+# the rig can place two eyes. Split rows are local to the 420 px box.
+FACE_SPLIT = {140: 245, 600: 285}
+# The parts-sheet head has no nose: take it from the reference head.
+CRITTER_NOSE = (488, 588, 566, 650)
 
 
 def seamless(img: np.ndarray, axes: tuple[int, ...], band: float = 0.18) -> np.ndarray:
@@ -128,7 +132,7 @@ def clean_alpha(img: np.ndarray, floor: int = 20, min_blob: int = 40) -> np.ndar
     return img
 
 
-def keep_main(img: np.ndarray, ratio: float = 0.1) -> np.ndarray:
+def keep_main(img: np.ndarray, ratio: float = 0.4) -> np.ndarray:
     """Keeps the largest blob and any blob at least `ratio` of its size (drops bits of neighbouring pieces)."""
     img = img.copy()
     lab, n = ndimage.label(img[..., 3] > 0)
@@ -139,25 +143,85 @@ def keep_main(img: np.ndarray, ratio: float = 0.1) -> np.ndarray:
     return img
 
 
-def sheet(
-    src: str, layout: dict[str, tuple[int, int, int, int]], dst_dir: str, min_blob: int, single: set[str] = frozenset()
-) -> None:
-    sheet_img = np.asarray(Image.open(SRC / src).convert("RGBA"))
-    out_dir = OUT / dst_dir
-    out_dir.mkdir(parents=True, exist_ok=True)
-    manifest = {}
-    for name, (x0, y0, x1, y1) in layout.items():
-        piece = clean_alpha(sheet_img[y0:y1, x0:x1], min_blob=min_blob)
-        if name in single:
-            piece = keep_main(piece)
-        ys, xs = np.nonzero(piece[..., 3])
-        if len(xs) == 0:
-            raise SystemExit(f"{src}: piece '{name}' is empty")
-        tx0, tx1, ty0, ty1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-        Image.fromarray(piece[ty0:ty1, tx0:tx1], "RGBA").save(out_dir / f"{name}.png", optimize=True)
-        manifest[name] = {"w": int(tx1 - tx0), "h": int(ty1 - ty0), "sheetX": int(x0 + tx0), "sheetY": int(y0 + ty0)}
-    (out_dir / "manifest.json").write_text(json.dumps({"source": src, "pieces": manifest}, indent=2) + "\n")
-    print(f"  {dst_dir}/: {len(manifest)} pieces")
+ATLAS_SCALE = 0.35
+
+
+def cut(sheet_img: np.ndarray, box: tuple[int, int, int, int], min_blob: int, single: bool) -> tuple[np.ndarray, int, int]:
+    """Cleaned, trimmed piece and its top-left on the sheet."""
+    x0, y0, x1, y1 = box
+    piece = clean_alpha(sheet_img[y0:y1, x0:x1], min_blob=min_blob)
+    if single:
+        piece = keep_main(piece)
+    ys, xs = np.nonzero(piece[..., 3])
+    if len(xs) == 0:
+        raise SystemExit(f"empty piece at {box}")
+    return piece[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1], int(x0 + xs.min()), int(y0 + ys.min())
+
+
+def oval(p: tuple[np.ndarray, int, int]) -> tuple[np.ndarray, int, int]:
+    """Feathered oval alpha, for features cropped out of an opaque painting."""
+    img, sx, sy = p
+    h, w = img.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    r = np.sqrt(((xx + 0.5 - w / 2) / (w / 2)) ** 2 + ((yy + 0.5 - h / 2) / (h / 2)) ** 2)
+    a = np.clip((1.0 - r) / 0.35, 0, 1)
+    img = img.copy()
+    img[..., 3] = (img[..., 3] * a).astype(np.uint8)
+    return img, sx, sy
+
+
+def critter_atlas() -> None:
+    """Packs critter parts, face features and props into one sprite sheet (PixiJS JSON format)."""
+    pieces: dict[str, tuple[np.ndarray, int, int]] = {}
+    parts = np.asarray(Image.open(SRC / "critter-parts.png").convert("RGBA"))
+    for name, box in CRITTER_PARTS.items():
+        pieces[f"parts/{name}"] = cut(parts, box, 200, True)
+    props = np.asarray(Image.open(SRC / "critter-props.png").convert("RGBA"))
+    for name, box in CRITTER_PROPS.items():
+        pieces[f"props/{name}"] = cut(props, box, 120, name != "spark")
+    faces = np.asarray(Image.open(SRC / "critter-faces.png").convert("RGBA"))
+    for name, (x0, y0, x1, y1) in CRITTER_FACES.items():
+        split = y0 + FACE_SPLIT[y0]
+        pieces[f"face/{name}-eye"] = cut(faces, (x0, y0, x1, split), 30, False)
+        pieces[f"face/{name}-mouth"] = cut(faces, (x0, split, x1, y1), 30, False)
+    pieces["face/nose"] = oval(cut(faces, CRITTER_NOSE, 30, True))
+
+    # Downscale, then shelf-pack tallest first with 2 px padding.
+    scaled = {}
+    for name, (img, sx, sy) in pieces.items():
+        h, w = img.shape[:2]
+        sw, sh = max(1, round(w * ATLAS_SCALE)), max(1, round(h * ATLAS_SCALE))
+        scaled[name] = (Image.fromarray(img, "RGBA").resize((sw, sh), Image.LANCZOS), w, h, sx, sy)
+    width, pad = 1024, 2
+    order = sorted(scaled, key=lambda n: -scaled[n][0].height)
+    x = y = shelf = 0
+    placed = {}
+    for name in order:
+        im = scaled[name][0]
+        if x + im.width + pad > width:
+            x, y, shelf = 0, y + shelf + pad, 0
+        placed[name] = (x, y)
+        x += im.width + pad
+        shelf = max(shelf, im.height)
+    height = 1 << (y + shelf).bit_length()
+    atlas = Image.new("RGBA", (width, height))
+    frames = {}
+    for name, (px, py) in placed.items():
+        im, w, h, sx, sy = scaled[name]
+        atlas.paste(im, (px, py))
+        frames[name] = {
+            "frame": {"x": px, "y": py, "w": im.width, "h": im.height},
+            "sourceSize": {"w": im.width, "h": im.height},
+            "spriteSourceSize": {"x": 0, "y": 0, "w": im.width, "h": im.height},
+            # Original art size and sheet position, for rigging in art px.
+            "art": {"w": w, "h": h, "sheetX": sx, "sheetY": sy},
+        }
+    out = OUT / "critter"
+    out.mkdir(parents=True, exist_ok=True)
+    atlas.save(out / "critter.png", optimize=True)
+    meta = {"image": "critter.png", "size": {"w": width, "h": height}, "scale": str(ATLAS_SCALE), "format": "RGBA8888"}
+    (out / "critter.json").write_text(json.dumps({"frames": frames, "meta": meta}, indent=1) + "\n")
+    print(f"  critter/critter.png: {len(frames)} frames, {width}x{height} at {ATLAS_SCALE}x")
 
 
 def main() -> None:
@@ -171,10 +235,8 @@ def main() -> None:
     print("backdrops")
     backdrop("forest-bg-far.png", "forest/bg-far.webp")
     backdrop("forest-bg-mid.png", "forest/bg-mid.webp")
-    print("sprite sheets")
-    sheet("critter-parts.png", CRITTER_PARTS, "critter/parts", min_blob=200, single=set(CRITTER_PARTS))
-    sheet("critter-faces.png", CRITTER_FACES, "critter/faces", min_blob=30)
-    sheet("critter-props.png", CRITTER_PROPS, "critter/props", min_blob=120, single=set(CRITTER_PROPS) - {"spark"})
+    print("critter atlas")
+    critter_atlas()
 
 
 if __name__ == "__main__":
