@@ -325,6 +325,25 @@ def hud() -> None:
         save(img, f"portrait-{name}", 320)
 
 
+# Death effects (#19 splat, #20 burn, drown). Only the effects are used; the critter itself stays
+# the rigged one. Animations are listed frame by frame; loose sprites are found in a region.
+DEATH_FRAMES = {
+    "flame": ("death-burn.png", [(52, 86, 334, 549), (379, 106, 651, 548), (700, 58, 975, 549), (1010, 108, 1302, 548), (1346, 94, 1625, 549), (1669, 71, 1945, 548)]),
+    "spout": ("death-drown.png", [(43, 183, 335, 544), (372, 197, 673, 543), (697, 140, 974, 543), (1012, 177, 1304, 540), (1331, 190, 1632, 540), (1668, 246, 1945, 543)]),
+}
+DEATH_SPRITES = {
+    # name: (sheet, region, alpha floor)
+    "star": ("death-splat.png", (1375, 270, 1575, 420), 8),
+    "ring": ("death-splat.png", (1570, 295, 1985, 425), 8),
+    "ember": ("death-burn.png", (1550, 600, 1930, 765), 8),
+    "smoke": ("death-burn.png", (1550, 770, 1910, 990), 8),
+    "soot": ("death-burn.png", (1590, 990, 1770, 1085), 20),
+    "bubble": ("death-drown.png", (1560, 890, 1800, 1012), 8),
+    "drop": ("death-drown.png", (1825, 890, 2000, 1005), 8),
+    "ripple": ("death-drown.png", (1520, 1005, 1975, 1095), 8),
+}
+
+
 def fx_atlas() -> None:
     """Particle and effect-animation sprites, one sheet at full resolution."""
     sheet = np.asarray(Image.open(SRC / "fx.png").convert("RGBA"))
@@ -336,6 +355,14 @@ def fx_atlas() -> None:
     for name, boxes in FX_FRAMES.items():
         for i, box in enumerate(boxes):
             pieces[f"{name}-{i}"] = cut(sheet, box, 30, False)
+    sheets: dict[str, np.ndarray] = {}
+    load = lambda f: sheets.setdefault(f, np.asarray(Image.open(SRC / f).convert("RGBA")))
+    for name, (f, boxes) in DEATH_FRAMES.items():
+        for i, box in enumerate(boxes):
+            pieces[f"{name}-{i}"] = cut(load(f), box, 30, False)
+    for name, (f, box, floor) in DEATH_SPRITES.items():
+        for i, p in enumerate(blobs(load(f), box, 150, floor)):
+            pieces[f"{name}-{i}"] = p
     (OUT / "fx").mkdir(parents=True, exist_ok=True)
     pack_atlas(pieces, 1.0, OUT / "fx", "fx", width=2048)
 
