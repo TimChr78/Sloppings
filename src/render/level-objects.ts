@@ -3,6 +3,7 @@ import { BODY_H, FIRST_RELEASE_TICKS } from '../sim/constants';
 import type { Decor } from '../sim/level';
 import type { World } from '../sim/world';
 import type { Atlas } from './atlas';
+import type { WaterArt } from './world-styles';
 
 /** Sim px per source-art px for forest objects: the barrel and the arch opening come out ~40 px wide. */
 const OBJ_SCALE = 0.1;
@@ -23,6 +24,19 @@ const TRAP_ROOTS = [264, 751, 1233, 1733];
 const TRAP_BASE = 858;
 /** A ready trap opens its jaws when a walker is this close (sim px). */
 const TRAP_SENSE = 34;
+/** Water (#22): sim px per repeat of the 1024 px wide strips. */
+const WATER_REPEAT = 200;
+/** Surface strip: the surface line's row, and the strip's height, in texture px. */
+const WATER_LINE = 112;
+/** Opacity of the water body, so the pit behind shows faintly. */
+const WATER_BODY_ALPHA = 0.85;
+
+interface WaterView {
+  surface: TilingSprite;
+  body: TilingSprite;
+  x: number;
+  y: number;
+}
 
 interface EntranceView {
   node: Container;
@@ -63,11 +77,15 @@ export class LevelObjectsView {
   private readonly traps: TrapView[] = [];
   /** Decorations drawn in front of the critters. */
   readonly decorFront = new Container();
+  /** Water, in front of the critters so a drowning one sinks into it. */
+  readonly water = new Container();
+  private readonly pools: WaterView[] = [];
   private time = 0;
 
   constructor(
     private readonly atlas: Atlas,
     world: World,
+    waterArt?: WaterArt,
   ) {
     for (const d of world.level.decor ?? []) this.addDecor(d);
     world.objects.forEach((o, i) => {
@@ -75,6 +93,7 @@ export class LevelObjectsView {
       if (d.type === 'entrance') this.addEntrance(d.x, d.y);
       else if (d.type === 'exit') this.addExit(d.x + d.w / 2, d.y + d.h);
       else if (d.type === 'trap') this.addTrap(i, d.x + d.w / 2, d.y + d.h);
+      else if (d.type === 'water' && waterArt) this.addWater(waterArt, d.x, d.y, d.w, d.h);
     });
   }
 
@@ -92,6 +111,23 @@ export class LevelObjectsView {
     // Sink the base a little so it meets uneven ground.
     s.position.set(d.x, d.y + 2);
     (d.front ? this.decorFront : this.back).addChild(s);
+  }
+
+  private addWater(art: WaterArt, x: number, y: number, w: number, h: number): void {
+    const k = WATER_REPEAT / art.body.width;
+    // The body fills the pool, its light-to-dark gradient stretched to the pool's depth.
+    const top = Math.min(4, h / 2);
+    const body = new TilingSprite({ texture: art.body, width: w, height: h - top });
+    body.position.set(x, y + top);
+    body.tileScale.set(k, (h - top) / art.body.height);
+    body.alpha = WATER_BODY_ALPHA;
+    // The surface strip's line sits on the pool's top; its foam and spray reach above it.
+    const above = WATER_LINE * k;
+    const surface = new TilingSprite({ texture: art.surface, width: w, height: Math.min(art.surface.height * k, above + h) });
+    surface.position.set(x, y - above);
+    surface.tileScale.set(k);
+    this.water.addChild(body, surface);
+    this.pools.push({ surface, body, x, y });
   }
 
   private addTrap(index: number, x: number, floorY: number): void {
@@ -192,6 +228,12 @@ export class LevelObjectsView {
       x.vortex.scale.set(x.base * (1 + 0.03 * Math.sin(t * 3) + 0.08 * x.glow));
     }
     for (const tr of this.traps) this.updateTrap(tr, world, t);
+    for (const p of this.pools) {
+      // Tile from world x so neighbouring pools line up; surface and body drift apart slowly.
+      p.surface.tilePosition.x = -p.x + t * 7;
+      p.body.tilePosition.x = -p.x - t * 3;
+      p.surface.y = p.y - WATER_LINE * p.surface.tileScale.y + 0.6 * Math.sin(t * 1.4);
+    }
     this.drawHazards(world, t);
   }
 
@@ -212,13 +254,14 @@ export class LevelObjectsView {
     tr.node.angle = wobble;
   }
 
-  /** Water and fire have no art yet. */
+  /** Fire has no art yet; water is drawn by `addWater` unless its art is missing. */
   private drawHazards(world: World, t: number): void {
     const g = this.front.clear();
     for (const o of world.objects) {
       const d = o.def;
       switch (d.type) {
         case 'water':
+          if (this.pools.length) break;
           g.rect(d.x, d.y, d.w, d.h).fill({ color: 0x3a8fd0, alpha: 0.7 });
           break;
         case 'fire':
@@ -231,6 +274,7 @@ export class LevelObjectsView {
   destroy(): void {
     this.back.destroy({ children: true });
     this.decorFront.destroy({ children: true });
+    this.water.destroy({ children: true });
     this.front.destroy();
   }
 }
