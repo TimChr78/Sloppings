@@ -103,6 +103,7 @@ void main() {
     float v = uLipUnderP.z + dist / uLipUnderP.y;
     if (v > 0.0 && v < 1.0) {
       vec4 s = texture(uLipUnder, vec2(vWorld.x / uLipUnderP.x, clamp(v, 0.003, 0.997)));
+      s *= smoothstep(1.0, 0.95, v); // the strip wraps vertically; fade before its far end
       col = mix(col, s.rgb, s.a);
       alpha = max(alpha, s.a);
     }
@@ -115,6 +116,7 @@ void main() {
     float v = uLipTopP.z - dist / uLipTopP.y;
     if (v > 0.0 && v < 1.0) {
       vec4 s = texture(uLipTop, vec2(vWorld.x / uLipTopP.x, clamp(v, 0.003, 0.997)));
+      s *= smoothstep(0.0, 0.05, v);
       col = mix(col, s.rgb, s.a);
       alpha = max(alpha, s.a);
     }

@@ -15,7 +15,9 @@ as in the **File** line, and tick them off.
 | 5 | Forest soil | ✅ received 2000², seams blended by pipeline |
 | 6 | Grass lip strip | ✅ received 2000×500 |
 | 7 | Hanging roots strip | ✅ received 2000×500 |
-| 8–17 | | waiting |
+| 8 | Forest backdrop far | ✅ received 2000×1125; blended seamless, parallax layer |
+| 9 | Forest backdrop mid | ✅ received 2000×1125 with transparency; parallax layer |
+| 10–17 | | waiting |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.
 Lower resolutions than the specs below are fine for now; the pipeline accepts any size.

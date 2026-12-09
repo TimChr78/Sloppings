@@ -104,6 +104,16 @@ def strip(src: str, dst: str, size: tuple[int, int] = (2048, 512)) -> None:
     print(f"  {dst}: seam error {edge_error(img, 1):.1f} -> {edge_error(out, 1):.1f}")
 
 
+def backdrop(src: str, dst: str) -> None:
+    """Parallax layer: seamless left/right with a narrow band (wide bands ghost scenery); size kept."""
+    img = np.asarray(Image.open(SRC / src).convert("RGBA"))
+    opaque = bool((img[..., 3] == 255).all())
+    out = seamless(img, (1,), band=0.08)
+    mode = "RGB" if opaque else "RGBA"
+    Image.fromarray(out[..., :3] if opaque else out, mode).save(OUT / dst, quality=88, method=6)
+    print(f"  {dst}: {img.shape[1]}x{img.shape[0]} seam error {edge_error(img, 1):.1f} -> {edge_error(out, 1):.1f}")
+
+
 def clean_alpha(img: np.ndarray, floor: int = 20, min_blob: int = 40) -> np.ndarray:
     """Drops near-invisible alpha and isolated specks; un-premultiplies nothing."""
     img = img.copy()
@@ -158,6 +168,9 @@ def main() -> None:
     print("edge strips")
     strip("forest-lip-top.png", "forest/lip-top.webp")
     strip("forest-lip-under.png", "forest/lip-under.webp")
+    print("backdrops")
+    backdrop("forest-bg-far.png", "forest/bg-far.webp")
+    backdrop("forest-bg-mid.png", "forest/bg-mid.webp")
     print("sprite sheets")
     sheet("critter-parts.png", CRITTER_PARTS, "critter/parts", min_blob=200, single=set(CRITTER_PARTS))
     sheet("critter-faces.png", CRITTER_FACES, "critter/faces", min_blob=30)
