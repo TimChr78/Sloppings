@@ -89,6 +89,11 @@ function restPose(app: Application): void {
   rig.root.scale.set(h / RIG_HEIGHT);
   const marks = new Graphics();
   root.addChild(marks);
+  // `&clean`: no ground line or joint marks (a reference picture of the character).
+  if (new URL(location.href).searchParams.has('clean')) {
+    root.removeChildAt(0);
+    return;
+  }
   app.ticker.addOnce(() => {
     for (const b of rig.bones.values()) {
       const p = root.toLocal(b.node.getGlobalPosition());
