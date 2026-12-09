@@ -1,7 +1,7 @@
 /**
  * Browser smoke test: boots the built game in headless Chromium, checks for
  * console errors and that it opens on the level select, plays the first
- * level's solution at 4x and screenshots.
+ * level's solution at 4x, opens the level editor and screenshots.
  *
  *   npm run build && npm run smoke
  * Set CHROME_PATH if Chromium is not at /usr/bin/chromium.
@@ -41,6 +41,11 @@ try {
   const won = await page.evaluate(() => (window as unknown as { critter: { view: { world: { result: { won: boolean } } } } }).critter.view.world.result.won);
   console.log(`results: ${await page.textContent('.results h2')}, won: ${won}`);
   if (!won) errors.push('expected the solution to win');
+  // The level editor: opens a bundled level, draws it, and verifies its solution.
+  await page.goto('http://127.0.0.1:4179/?edit=forest-03');
+  await page.waitForSelector('.ed-verdict.won', { timeout: 30_000 });
+  await page.screenshot({ path: `${out}/editor.png` });
+  console.log(`editor: ${await page.textContent('.ed-verdict-line')}`);
 } finally {
   await browser.close();
   server.kill();

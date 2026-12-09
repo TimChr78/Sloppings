@@ -1,0 +1,54 @@
+/* Level editor: a plain tool UI (dark glass), separate from the game's wood-and-brass HUD. */
+body.editing #game, body.editing #hud { display: none; }
+#editor { position: fixed; inset: 0; display: grid; grid-template: 'top top top' auto 'tools canvas panel' 1fr 'status status status' auto / 10.5em 1fr 17em; font-size: 13px; color: var(--text); }
+#editor button, #editor select, #editor input { font: inherit; color: var(--text); }
+#editor button { background: rgba(255, 255, 255, 0.06); border: 1px solid var(--edge); border-radius: 6px; padding: 0.3em 0.7em; cursor: pointer; }
+#editor button:hover { background: rgba(255, 255, 255, 0.12); }
+#editor button.on { background: rgba(95, 240, 255, 0.18); border-color: var(--accent); }
+#editor button.primary { background: #2a6e78; border-color: var(--accent); }
+#editor select, #editor input:not([type='checkbox']) { background: #0e181e; border: 1px solid var(--edge); border-radius: 5px; padding: 0.2em 0.4em; }
+#editor h3 { margin: 0.9em 0 0.4em; font-size: 0.78em; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+#editor kbd { font: inherit; font-size: 0.8em; opacity: 0.55; margin-left: auto; }
+
+.ed-top { grid-area: top; display: flex; align-items: center; gap: 0.5em; padding: 0.45em 0.7em; background: #101a20; border-bottom: 1px solid var(--edge); flex-wrap: wrap; }
+.ed-brand { color: var(--accent); text-decoration: none; font-weight: 700; margin-right: 0.4em; }
+.ed-title { font-weight: 600; }
+.ed-sep { width: 1px; align-self: stretch; background: var(--edge); }
+.ed-grow { flex: 1; }
+.ed-flash { color: var(--ok); opacity: 0; transition: opacity 0.3s; }
+.ed-flash.show { opacity: 1; }
+.ed-issues-count.ok { color: var(--ok); }
+.ed-issues-count.warn { color: #ffd27a; }
+.ed-issues-count.bad { color: #ff8a8a; font-weight: 700; }
+
+.ed-tools { grid-area: tools; padding: 0.2em 0.6em 0.6em; background: #101a20; border-right: 1px solid var(--edge); overflow: auto; display: flex; flex-direction: column; gap: 0.3em; }
+.ed-tools [data-tool] { display: flex; text-align: left; }
+.ed-mats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3em; }
+.ed-mats .mat { padding: 0.3em 0.2em; font-size: 0.85em; border-left-width: 4px; }
+.mat-soil { border-left-color: #c08a4a !important; }
+.mat-rock { border-left-color: #b8b8b8 !important; }
+.mat-steel { border-left-color: #7fa6d8 !important; }
+.mat-plank { border-left-color: #e0c070 !important; }
+.mat-oneway-left, .mat-oneway-right { border-left-color: #c9a0ff !important; }
+.ed-erase { display: flex; align-items: center; gap: 0.4em; margin-top: 0.2em; }
+
+.ed-canvas { grid-area: canvas; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.ed-canvas canvas { display: block; }
+
+.ed-panel { grid-area: panel; padding: 0.2em 0.8em 0.8em; background: #101a20; border-left: 1px solid var(--edge); overflow: auto; }
+.ed-row { display: grid; grid-template-columns: 1fr 7.5em; align-items: center; gap: 0.5em; margin: 0.25em 0; }
+.ed-row input[type='checkbox'] { justify-self: start; }
+.ed-row input, .ed-row select { min-width: 0; }
+.ed-buttons { display: flex; flex-wrap: wrap; gap: 0.3em; margin: 0.5em 0; }
+.ed-note { color: var(--muted); font-size: 0.9em; line-height: 1.4; }
+.ed-issue { display: block; width: 100%; text-align: left; margin: 0.25em 0; line-height: 1.35; }
+.ed-issue.error { border-color: rgba(255, 120, 120, 0.6) !important; color: #ffb3b3; }
+.ed-issue.warning { border-color: rgba(255, 210, 122, 0.5) !important; color: #ffe2a8; }
+.ed-issue:disabled { cursor: default; }
+
+.ed-status { grid-area: status; padding: 0.3em 0.8em; background: #0c1418; border-top: 1px solid var(--edge); color: var(--muted); font-size: 0.9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-verdict { font-weight: 600; }
+.ed-verdict.won, .ed-verdict-line.won { color: var(--ok); }
+.ed-verdict.none, .ed-verdict-line.none { color: var(--muted); }
+.ed-verdict.lost, .ed-verdict.error, .ed-verdict-line.lost, .ed-verdict-line.error { color: #ff8a8a; }
+.ed-verdict-line { line-height: 1.4; margin: 0.2em 0 0.6em; }
