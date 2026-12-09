@@ -34,7 +34,10 @@ interface Pose {
   /** 0..1 eye openness. */
   eyes: number;
   hand: Prop | null;
-  /** The far hand grabs the near hand's prop (two-handed tools); overrides the far arm's angles. */
+  /**
+   * Two-handed tool swing: the far arm is hidden. Seen from the side it would sit behind the body,
+   * and drawing it reaching round the head or chest reads as an extra pair of arms.
+   */
   twoHanded: boolean;
   handFar: Prop | null;
   chest: Prop | null;
@@ -353,7 +356,7 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
     const o = p.off[name];
     b.node.position.set(b.restX + (o ? o[0] : 0), b.restY + (o ? o[1] : 0));
   }
-  if (p.twoHanded) reachFarHand(rig);
+  rig.bone('armUpperFar').node.visible = !p.twoHanded;
   const k = (scale * C.BODY_H) / RIG_HEIGHT;
   rig.root.scale.set(k * dir * p.squash[0], k * p.squash[1]);
   rig.root.rotation = ((p.lean * dir) * Math.PI) / 180;
@@ -375,35 +378,3 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
   prop('overhead', p.overhead);
 }
 
-type V = [number, number];
-const rotV = (v: V, r: number): V => [v[0] * Math.cos(r) - v[1] * Math.sin(r), v[0] * Math.sin(r) + v[1] * Math.cos(r)];
-const posOf = (rig: CritterRig, n: BoneName): V => [rig.bone(n).node.position.x, rig.bone(n).node.position.y];
-
-/** Two-bone IK: bends the far arm so its hand lands on the near hand (both in the body's frame). */
-function reachFarHand(rig: CritterRig): void {
-  const rU = rig.bone('armUpperNear').node.rotation;
-  const rL = rig.bone('armLowerNear').node.rotation;
-  const lower = rotV(posOf(rig, 'handNear'), rL);
-  const elbow = posOf(rig, 'armLowerNear');
-  const fromShoulder = rotV([elbow[0] + lower[0], elbow[1] + lower[1]], rU);
-  const sN = posOf(rig, 'armUpperNear');
-  // Aim a little short of the near fist so the far fist sits just above it on the handle.
-  const target: V = [sN[0] + fromShoulder[0] * 0.92, sN[1] + fromShoulder[1] * 0.92];
-
-  const sF = posOf(rig, 'armUpperFar');
-  const a = posOf(rig, 'armLowerFar');
-  const b = posOf(rig, 'handFar');
-  const la = Math.hypot(...a);
-  const lb = Math.hypot(...b);
-  const d: V = [target[0] - sF[0], target[1] - sF[1]];
-  const dl = Math.min(Math.max(Math.hypot(...d), Math.abs(la - lb) + 1), la + lb - 1);
-  const cosT = (dl * dl - la * la - lb * lb) / (2 * la * lb);
-  const theta = Math.acos(Math.max(-1, Math.min(1, cosT)));
-  // Bend the elbow the same way as the near arm's.
-  const sign = rL <= 0 ? -1 : 1;
-  const lowerRot = sign * theta + Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]);
-  const v = rotV(b, lowerRot);
-  const reach: V = [a[0] + v[0], a[1] + v[1]];
-  rig.bone('armUpperFar').node.rotation = Math.atan2(d[1], d[0]) - Math.atan2(reach[1], reach[0]);
-  rig.bone('armLowerFar').node.rotation = lowerRot;
-}

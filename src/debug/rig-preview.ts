@@ -1,7 +1,7 @@
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import type { CritterState } from '../sim/critter';
 import { poseCritter } from '../render/critter-anims';
-import { CritterRig, loadCritterAtlas, RIG_HEIGHT, setCritterDetail } from '../render/critter-rig';
+import { CritterRig, loadCritterAtlas, RIG_HEIGHT, setCritterDetail, type BoneName } from '../render/critter-rig';
 import { BODY_H, TICK_MS } from '../sim/constants';
 
 const STATES: { state: CritterState; label: string; loop: number; fuse?: boolean }[] = [
@@ -55,6 +55,18 @@ export async function rigPreview(parent: HTMLElement): Promise<void> {
     return { def, rig, seed: i };
   });
   setCritterDetail((size * app.renderer.resolution) / RIG_HEIGHT);
+  // `&hide=armUpperNear,legUpperFar`: hide bones (and their children) to inspect the rest.
+  const hidden = (params.get('hide') ?? '').split(',').filter(Boolean) as BoneName[];
+  for (const it of items) for (const n of hidden) it.rig.bone(n).node.alpha = 0;
+  // `&tint`: colour the limbs (near arm red, far arm blue, legs green) to check the assembly.
+  if (params.has('tint')) {
+    const colours: [BoneName[], number][] = [
+      [['armUpperNear', 'armLowerNear'], 0xff6060],
+      [['armUpperFar', 'armLowerFar'], 0x6080ff],
+      [['legUpperNear', 'legLowerNear', 'legUpperFar', 'legLowerFar'], 0x60ff60],
+    ];
+    for (const it of items) for (const [names, c] of colours) for (const n of names) it.rig.bone(n).sprite!.tint = c;
+  }
   let t = 0;
   app.ticker.add((tk) => {
     t += tk.deltaMS / TICK_MS;
