@@ -296,7 +296,7 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
   },
   drown(p, t) {
     const w = s(t * 0.5);
-    p.off.body = [0, t * 9];
+    p.off.body = [0, t * 40]; // sinks about its own height
     p.rot.armUpperNear = -160 + 25 * w;
     p.rot.armUpperFar = -150 - 25 * w;
     p.rot.armLowerNear = -20;
@@ -309,9 +309,10 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     p.rot.armUpperNear = -150 + 40 * w;
     p.rot.armUpperFar = -140 - 40 * w;
     walkLegs(p, (t / 8) % 1, 0.8);
-    const k = Math.min(1, t / 30);
-    const c = Math.round(255 - 170 * k);
-    p.tint = (255 << 16) | (Math.round(c * 0.8) << 8) | Math.round(c * 0.6);
+    // Scorched to soot black under the flames (drawn by the effects layer).
+    const k = Math.min(1, t / 26);
+    const c = 255 - 200 * k;
+    p.tint = (Math.round(c) << 16) | (Math.round(c * 0.92) << 8) | Math.round(c * 0.85);
     p.alpha = 1 - Math.max(0, (t - 24) / 16);
     p.face = 'pain';
   },

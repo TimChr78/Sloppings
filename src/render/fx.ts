@@ -35,6 +35,10 @@ interface Particle {
   /** Sideways sway for falling leaves: amplitude (px/s) and phase. */
   sway: number;
   phase: number;
+  /** Animation frames play this many times over the life. */
+  loops: number;
+  /** Circles a point instead of flying: centre, radius (x; y is squashed) and angular speed. */
+  orbit: { cx: number; cy: number; r: number; w: number } | null;
 }
 
 interface Firefly {
@@ -54,6 +58,8 @@ export interface ViewRect {
   h: number;
 }
 
+const FX_NAMES = ['dirt', 'rock', 'dust', 'leaf', 'firefly', 'sparkle', 'explosion', 'splash', 'flame', 'spout', 'star', 'ring', 'ember', 'smoke', 'soot', 'bubble', 'drop', 'ripple'] as const;
+
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 
@@ -68,7 +74,7 @@ export class Fx {
   private readonly particles: Particle[] = [];
   private readonly free: Sprite[] = [];
   private readonly fireflies: Firefly[] = [];
-  private readonly f: Record<'dirt' | 'rock' | 'dust' | 'leaf' | 'firefly' | 'sparkle' | 'explosion' | 'splash', string[]>;
+  private readonly f: Record<(typeof FX_NAMES)[number], string[]>;
   private leafTimer = 0;
   private time = 0;
 
@@ -76,8 +82,7 @@ export class Fx {
     private readonly atlas: Atlas,
     private readonly terrain: Terrain,
   ) {
-    const names = ['dirt', 'rock', 'dust', 'leaf', 'firefly', 'sparkle', 'explosion', 'splash'] as const;
-    this.f = Object.fromEntries(names.map((n) => [n, atlas.list(`${n}-`)])) as Fx['f'];
+    this.f = Object.fromEntries(FX_NAMES.map((n) => [n, atlas.list(`${n}-`)])) as Fx['f'];
     this.glowLayer.blendMode = 'add';
     this.container.addChild(this.glowLayer);
     // A few fireflies per screenful of level, wandering around fixed homes.
@@ -110,8 +115,9 @@ export class Fx {
         for (let i = 0; i < 3; i++) this.puff(e.x + rand(-e.r, e.r) * 0.5, e.y + rand(-e.r, e.r) * 0.4, rand(16, 24));
         break;
       case 'sound':
-        if (e.name === 'drown') this.spawn({ x: e.x, y: e.y, size0: 30, size1: 32, life: 0.55, frames: this.f.splash, fade: 0.25, anchorY: 0.85 });
-        else if (e.name === 'splat') for (let i = 0; i < 2; i++) this.puff(e.x + rand(-5, 5), e.y - 3, rand(10, 14));
+        if (e.name === 'drown') this.drown(e.x, e.y);
+        else if (e.name === 'burn') this.burn(e.x, e.y);
+        else if (e.name === 'splat') this.splat(e.x, e.y);
         else if (e.name === 'saved') for (let i = 0; i < 4; i++) this.sparkle(e.x + rand(-8, 8), e.y - rand(6, 22));
         break;
       default:
@@ -129,25 +135,39 @@ export class Fx {
         this.release(p, i);
         continue;
       }
+      // Waiting to start (spawned with a delay).
+      p.sprite.visible = p.age >= 0;
+      if (p.age < 0) continue;
       this.move(p, dt);
       const k = p.age / p.life;
       const s = p.sprite;
       const size = p.size0 + (p.size1 - p.size0) * k;
       if (p.frames) {
-        const fr = p.frames[Math.min(p.frames.length - 1, Math.floor(k * p.frames.length))];
+        const n = p.frames.length;
+        const fi = Math.floor(k * n * p.loops);
+        const fr = p.frames[p.loops > 1 ? fi % n : Math.min(n - 1, fi)];
         this.atlas.setFrameScale(s, fr, size / p.frameMax);
       } else if (p.size1 !== p.size0) {
         this.atlas.setFrame(s, p.frame, size);
       }
       s.position.set(p.x, p.y);
       s.rotation += p.spin * dt;
-      s.alpha = p.alpha * (k > 1 - p.fade ? (1 - k) / p.fade : 1);
+      // Orbiting: the far side of the circle (behind the head) is dimmer.
+      const far = p.orbit ? 0.6 + 0.4 * Math.sin(p.phase + p.age * p.orbit.w) : 1;
+      s.alpha = p.alpha * far * (k > 1 - p.fade ? (1 - k) / p.fade : 1);
     }
     this.updateFireflies(view);
     this.leaves(dt, view);
   }
 
   private move(p: Particle, dt: number): void {
+    if (p.orbit) {
+      const o = p.orbit;
+      const a = p.phase + p.age * o.w;
+      p.x = o.cx + Math.cos(a) * o.r;
+      p.y = o.cy + Math.sin(a) * o.r * 0.35;
+      return;
+    }
     p.vy += p.g * dt;
     if (p.drag) {
       const d = Math.exp(-p.drag * dt);
@@ -218,6 +238,44 @@ export class Fx {
     this.spawn({ x, y, vx: rand(-8, 8), vy: -rand(6, 16), drag: 1.5, size0: size * 0.6, size1: size * 1.3, life: rand(0.6, 0.9), fade: 0.7, frame: pick(this.f.dust), spin: rand(-0.6, 0.6), alpha: 0.8 });
   }
 
+  /** A dust ring flattened on the ground and stars circling where the head was. */
+  private splat(x: number, y: number): void {
+    this.spawn({ x, y: y - 1, size0: 16, size1: 34, life: 0.7, fade: 0.7, frame: pick(this.f.ring), upright: true, alpha: 0.9 });
+    for (let i = 0; i < 2; i++) this.puff(x + rand(-6, 6), y - 3, rand(10, 14));
+    const stars = this.f.star;
+    for (let i = 0; i < 3; i++) {
+      this.spawn({ x, y, size0: 6.5, life: 1.5, fade: 0.3, frame: stars[i % stars.length], upright: true, orbit: { cx: x, cy: y - 10, r: 9, w: 4.5 }, phase: (i * Math.PI * 2) / 3 });
+    }
+  }
+
+  /** Flames over the critter, then embers, smoke wisps and soot flakes that outlive it. */
+  private burn(x: number, y: number): void {
+    this.spawn({ x, y: y + 1, size0: 30, size1: 26, life: 1.05, fade: 0.35, frames: this.f.flame, loops: 4, anchorY: 0.95, alpha: 0.95 });
+    for (let i = 0; i < 7; i++) {
+      this.spawn({ x: x + rand(-6, 6), y: y - rand(4, 20), vx: rand(-10, 10), vy: -rand(18, 40), drag: 0.8, size0: rand(2.5, 4), size1: 1, life: rand(0.7, 1.5), fade: 0.5, frame: pick(this.f.ember), glow: true, delay: rand(0, 0.8) });
+    }
+    for (let i = 0; i < 3; i++) {
+      this.spawn({ x: x + rand(-5, 5), y: y - rand(8, 16), vx: rand(-3, 3), vy: -rand(10, 16), size0: 9, size1: 15, life: rand(1.2, 1.7), fade: 0.6, frame: this.f.smoke[i % this.f.smoke.length], upright: true, alpha: 0.75, delay: 0.5 + i * 0.25 });
+    }
+    for (let i = 0; i < 3; i++) {
+      this.spawn({ x: x + rand(-6, 6), y: y - rand(6, 18), vx: rand(-15, 15), vy: -rand(10, 30), g: GRAVITY * 0.4, spin: rand(-4, 4), size0: rand(2.5, 4), life: 1.6, fade: 0.4, frame: pick(this.f.soot), lands: true, delay: rand(0.6, 1) });
+    }
+  }
+
+  /** A column of water, drops, bubbles rising where the critter sank, and spreading ripples. */
+  private drown(x: number, y: number): void {
+    this.spawn({ x, y: y + 2, size0: 30, size1: 34, life: 0.7, fade: 0.3, frames: this.f.spout, anchorY: 0.95 });
+    for (let i = 0; i < 5; i++) {
+      this.spawn({ x: x + rand(-4, 4), y: y - rand(6, 14), vx: rand(-35, 35), vy: -rand(60, 110), g: GRAVITY, size0: rand(2, 3), life: rand(0.5, 0.8), fade: 0.3, frame: pick(this.f.drop), upright: true });
+    }
+    for (let i = 0; i < 6; i++) {
+      this.spawn({ x: x + rand(-4, 4), y: y + rand(4, 10), vy: -rand(14, 22), size0: rand(2, 4), life: rand(0.5, 0.8), fade: 0.3, frame: pick(this.f.bubble), upright: true, sway: rand(4, 8), delay: 0.3 + rand(0, 1.1) });
+    }
+    for (let i = 0; i < 3; i++) {
+      this.spawn({ x, y, size0: 12, size1: 30, life: 1.1, fade: 1, frame: this.f.ripple[i % this.f.ripple.length], upright: true, alpha: 0.8, delay: 0.15 + i * 0.4 });
+    }
+  }
+
   private sparkle(x: number, y: number): void {
     this.spawn({ x, y, vx: rand(-10, 10), vy: -rand(15, 35), drag: 1, size0: rand(6, 10), size1: 2, life: rand(0.5, 0.9), fade: 0.5, frame: pick(this.f.sparkle), spin: rand(-3, 3), glow: true });
   }
@@ -278,13 +336,21 @@ export class Fx {
     glow?: boolean;
     alpha?: number;
     anchorY?: number;
+    /** Keep the sprite upright instead of giving it a random turn. */
+    upright?: boolean;
+    loops?: number;
+    orbit?: Particle['orbit'];
+    phase?: number;
+    /** Seconds before it appears. */
+    delay?: number;
   }): void {
     if (this.particles.length >= MAX_PARTICLES) this.release(this.particles[0], 0);
     const frame = o.frame ?? o.frames?.[0];
     if (!frame) return; // sheet lacks this effect
     const sprite = this.free.pop() ?? new Sprite();
     sprite.anchor.set(0.5, o.anchorY ?? 0.5);
-    sprite.rotation = o.frames ? 0 : rand(0, Math.PI * 2);
+    sprite.rotation = o.frames || o.upright ? 0 : rand(0, Math.PI * 2);
+    sprite.visible = !o.delay;
     const frameMax = o.frames ? Math.max(...o.frames.map((f) => Math.max(this.atlas.art(f).w, this.atlas.art(f).h))) : 0;
     if (o.frames) this.atlas.setFrameScale(sprite, frame, o.size0 / frameMax);
     else this.atlas.setFrame(sprite, frame, o.size0);
@@ -300,7 +366,7 @@ export class Fx {
       g: o.g ?? 0,
       drag: o.drag ?? 0,
       spin: o.frames ? 0 : (o.spin ?? 0),
-      age: 0,
+      age: -(o.delay ?? 0),
       life: o.life,
       size0: o.size0,
       size1: o.size1 ?? o.size0,
@@ -311,7 +377,9 @@ export class Fx {
       alpha: o.alpha ?? 1,
       lands: o.lands ?? false,
       sway: o.sway ?? 0,
-      phase: rand(0, 6),
+      phase: o.phase ?? rand(0, 6),
+      loops: o.loops ?? 1,
+      orbit: o.orbit ?? null,
     });
   }
 

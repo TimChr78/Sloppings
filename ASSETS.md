@@ -26,8 +26,9 @@ as in the **File** line, and tick them off.
 | 16 | Skill card portraits | ✅ received as one 2000×1000 sheet; shown in the skill cards |
 | 17 | HUD kit | ✅ received as one 2000×1125 sheet; top bar, 9-slice bottom bar, cards, brass buttons, icons |
 | 18 | Forest steel | ✅ received 1024², seams blended by pipeline |
-| 19 | Splat | ⏳ requested |
-| 20 | Burning | ⏳ requested |
+| 19 | Splat | ✅ received; the dust ring and stars are used. The critter frames are off-model (other style, other animal), so the rigged critter plays the splat |
+| 20 | Burning | ✅ received; flames, embers, smoke and soot are used. The sooty critter frames are off-model, so the rigged critter is tinted to soot under the flames |
+| 21 | Drowning | ✅ received (unrequested); the water column, drops, bubbles and ripples are used, the critter frames are off-model |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.
 Lower resolutions than the specs below are fine for now; the pipeline accepts any size.
