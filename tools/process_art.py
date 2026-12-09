@@ -44,8 +44,18 @@ HIP_SOCKET = {"cx": 834, "cy": 1300, "rx": 112, "ry": 105, "rgb": (124, 84, 52)}
 # The ear at the back of the head is cut out so it can sit behind the head (and behind the
 # beanie's cuff, with only its tip peeking out). The hole is filled with fur; the cuff covers it.
 EAR_REAR = {"cx": 226, "cy": 252, "rx": 84, "ry": 92, "rgb": (176, 128, 84)}
+# Boots and gloves are split off the lower legs and forearms so feet and hands turn at the ankle
+# and wrist. Each line runs along the top of the boot / glove cuff: the boot or glove is everything
+# below it; the shin or forearm keeps everything above it, plus an overlap hidden under the cuff.
+LIMB_ENDS = {
+    "leg-lower-near": ("foot-near", [(620, 1632), (675, 1634), (705, 1650), (740, 1660), (780, 1652), (830, 1652), (930, 1664)]),
+    "leg-lower-far": ("foot-far", [(1070, 1612), (1110, 1614), (1150, 1622), (1200, 1617), (1250, 1618), (1410, 1636)]),
+    "arm-lower-near": ("hand-near", [(1277, 1350), (1395, 1225), (1510, 1115), (1620, 1009)]),
+    "arm-lower-far": ("hand-far", [(1618, 1325), (1730, 1160), (1800, 1065), (1910, 917)]),
+}
+LIMB_END_OVERLAP = 30
 # Headwear (R6), drawn to be worn: the whole beanie and the goggles with their strap.
-HEADWEAR = {"beanie": (520, 325, 980, 730), "goggles": (1030, 405, 1475, 680)}
+HEADWEAR = {"beanie": (520, 325, 980, 730), "goggles": (1030, 405, 1475, 680), "strap": (1660, 455, 1940, 685)}
 # Where the beanie's crown meets the top of the folded cuff. The crown is cut off above this
 # line (plus an overlap that stays hidden behind the cuff), so it can sway on its own.
 BEANIE_CROWN_EDGE = [(520, 640), (582, 621), (645, 586), (707, 546), (770, 514), (832, 486), (870, 471), (901, 458), (920, 458), (950, 470), (980, 470)]
@@ -388,6 +398,20 @@ def beanie_split(beanie: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return crown, cuff
 
 
+def split_below(sheet: np.ndarray, box: tuple[int, int, int, int], line: list[tuple[int, int]], overlap: int) -> tuple[np.ndarray, np.ndarray]:
+    """Splits a box of the sheet along a line y = f(x): (above, plus `overlap` px below; below)."""
+    x0, y0, x1, y1 = box
+    xs = np.array([p[0] for p in line], float)
+    ys = np.array([p[1] for p in line], float)
+    edge = np.interp(np.arange(x0, x1), xs, ys)[None, :]
+    yy = np.arange(y0, y1)[:, None]
+    above = sheet.copy()
+    below = sheet.copy()
+    above[y0:y1, x0:x1][np.broadcast_to(yy >= edge + overlap, (y1 - y0, x1 - x0))] = 0
+    below[y0:y1, x0:x1][np.broadcast_to(yy < edge, (y1 - y0, x1 - x0))] = 0
+    return above, below
+
+
 def critter_atlas() -> None:
     """Packs critter parts, eyes and props into one sprite sheet (PixiJS JSON format), at several detail levels."""
     pieces: dict[str, tuple[np.ndarray, int, int]] = {}
@@ -400,8 +424,13 @@ def critter_atlas() -> None:
     pieces["parts/beanie-crown"] = cut(crown_sheet, HEADWEAR["beanie"], 200, True)
     pieces["parts/beanie-cuff"] = cut(cuff_sheet, HEADWEAR["beanie"], 200, True)
     pieces["parts/goggles"] = cut(wear, HEADWEAR["goggles"], 200, True)
+    pieces["parts/goggles-strap"] = cut(wear, HEADWEAR["strap"], 200, True)
     for name, box in CRITTER_PARTS.items():
         src = torso_sheet if name == "torso" else head_sheet if name == "head" else parts
+        if name in LIMB_ENDS:
+            end, line = LIMB_ENDS[name]
+            src, below = split_below(src, box, line, LIMB_END_OVERLAP)
+            pieces[f"parts/{end}"] = cut(below, box, 200, True)
         pieces[f"parts/{name}"] = cut(src, box, 200, True)
     props = np.asarray(Image.open(SRC / "critter-props.png").convert("RGBA"))
     for name, box in CRITTER_PROPS.items():

@@ -33,6 +33,11 @@ export type BoneName =
   | 'legLowerFar'
   | 'handNear'
   | 'handFar'
+  | 'gripNear'
+  | 'gripFar'
+  | 'footNear'
+  | 'footFar'
+  | 'gogglesStrap'
   | 'overhead';
 
 interface BoneDef {
@@ -87,12 +92,12 @@ interface SkinDef {
  */
 const SKELETON: BoneDef = {
   name: 'body',
-  joint: [941, 1897],
+  joint: [971, 1903],
   at: [0, 0],
   children: [
     {
       name: 'pelvis',
-      at: [880, 1262],
+      at: [960, 1170],
       children: [
         {
           name: 'armUpperFar',
@@ -104,10 +109,13 @@ const SKELETON: BoneDef = {
             {
               name: 'armLowerFar',
               frame: 'parts/arm-lower-far',
-              joint: [1688, 1022],
-              at: [1604, 972],
+              joint: [1680, 1025],
+              at: [1596, 975],
               rot: -24,
-              children: ['self', { name: 'handFar', at: [1848, 1228] }],
+              children: [
+                'self',
+                { name: 'handFar', frame: 'parts/hand-far', joint: [1772, 1118], at: [1772, 1118], children: ['self', { name: 'gripFar', at: [1848, 1228] }] },
+              ],
             },
             'self',
           ],
@@ -115,11 +123,21 @@ const SKELETON: BoneDef = {
         {
           name: 'legUpperFar',
           frame: 'parts/leg-upper-far',
-          joint: [1160, 1290],
-          at: [952, 1262],
-          scale: [1.1, 1.1],
+          joint: [1165, 1265],
+          at: [967, 1250],
+          scale: [1.18, 1.18],
           rot: -7,
-          children: [{ name: 'legLowerFar', frame: 'parts/leg-lower-far', joint: [1192, 1542], at: [1200, 1480], rot: 3 }, 'self'],
+          children: [
+            {
+              name: 'legLowerFar',
+              frame: 'parts/leg-lower-far',
+              joint: [1192, 1557],
+              at: [1200, 1522],
+              rot: 3,
+              children: ['self', { name: 'footFar', frame: 'parts/foot-far', joint: [1175, 1690], at: [1175, 1690] }],
+            },
+            'self',
+          ],
         },
         {
           name: 'tail',
@@ -138,22 +156,22 @@ const SKELETON: BoneDef = {
         {
           name: 'torso',
           frame: 'parts/torso',
-          joint: [880, 1262],
-          at: [880, 1262],
+          joint: [960, 1170],
+          at: [960, 1170],
           children: [
             'self',
             { name: 'chest', at: [1060, 930] },
             {
               name: 'neck',
-              at: [1010, 690],
+              at: [1000, 665],
               children: [
                 {
                   name: 'head',
                   frame: 'parts/head',
-                  joint: [340, 530],
-                  at: [1015, 598],
+                  joint: [300, 470],
+                  at: [975, 538],
                   children: [
-                    { name: 'earFar', frame: 'parts/ear-rear', joint: [272, 300], at: [222, 290], rot: -28 },
+                    { name: 'earFar', frame: 'parts/ear-rear', joint: [285, 230], at: [226, 196], rot: -34 },
                     'self',
                     {
                       name: 'face',
@@ -168,13 +186,14 @@ const SKELETON: BoneDef = {
                     {
                       name: 'beanie',
                       frame: 'parts/beanie-cuff',
-                      joint: [775, 628],
-                      at: [382, 284],
+                      joint: [860, 590],
+                      at: [481, 257],
                       scale: [1.1, 1.1],
                       rot: 9,
                       children: [
-                        { name: 'beanieCrown', frame: 'parts/beanie-crown', joint: [770, 514], at: [770, 514], rot: -4 },
+                        { name: 'beanieCrown', frame: 'parts/beanie-crown', joint: [612, 610], at: [612, 610], rot: -4 },
                         'self',
+                        { name: 'gogglesStrap', frame: 'parts/goggles-strap', joint: [1905, 505], at: [726, 542], scale: [0.6, 0.6], rot: -16 },
                         { name: 'goggles', frame: 'parts/goggles', joint: [1355, 505], at: [896, 512], scale: [0.6, 0.6], rot: 12 },
                       ],
                     },
@@ -188,10 +207,20 @@ const SKELETON: BoneDef = {
         {
           name: 'legUpperNear',
           frame: 'parts/leg-upper-near',
-          joint: [834, 1335],
-          at: [834, 1335],
+          joint: [834, 1280],
+          at: [834, 1280],
           rot: 5,
-          children: [{ name: 'legLowerNear', frame: 'parts/leg-lower-near', joint: [773, 1565], at: [855, 1525], rot: -3 }, 'self'],
+          children: [
+            {
+              name: 'legLowerNear',
+              frame: 'parts/leg-lower-near',
+              joint: [773, 1580],
+              at: [855, 1540],
+              rot: -3,
+              children: ['self', { name: 'footNear', frame: 'parts/foot-near', joint: [745, 1730], at: [745, 1730] }],
+            },
+            'self',
+          ],
         },
         {
           name: 'armUpperNear',
@@ -203,9 +232,12 @@ const SKELETON: BoneDef = {
             {
               name: 'armLowerNear',
               frame: 'parts/arm-lower-near',
-              joint: [1342, 1053],
-              at: [1350, 985],
-              children: ['self', { name: 'handNear', at: [1528, 1246] }],
+              joint: [1332, 1053],
+              at: [1340, 985],
+              children: [
+                'self',
+                { name: 'handNear', frame: 'parts/hand-near', joint: [1462, 1178], at: [1462, 1178], children: ['self', { name: 'gripNear', at: [1528, 1246] }] },
+              ],
             },
             'self',
           ],
@@ -539,15 +571,15 @@ export class CritterRig {
       s = new Sprite();
       this.props.set(at, s);
       const node = this.bone(at).node;
-      if (at === 'handNear' || at === 'handFar') {
-        // Behind the arm, so the paw closes over the handle. Hand joints never move off their rest spot.
+      if (at === 'gripNear' || at === 'gripFar') {
+        // Inside the hand bone, behind the glove, so the paw closes over the handle. Grip points never move off their rest spot.
         s.position.copyFrom(node.position);
         node.parent!.addChildAt(s, 0);
       } else {
         node.addChild(s);
       }
     }
-    if (at === 'handNear' || at === 'handFar') {
+    if (at === 'gripNear' || at === 'gripFar') {
       // Handles go behind the paw (the fist closes over them); things held in the palm go in front.
       const parent = s.parent!;
       const want = front ? parent.children.length - 1 : 0;
