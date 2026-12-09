@@ -29,6 +29,8 @@ as in the **File** line, and tick them off.
 | 19 | Splat | ✅ received; the dust ring and stars are used. The critter frames are off-model (other style, other animal), so the rigged critter plays the splat |
 | 20 | Burning | ✅ received; flames, embers, smoke and soot are used. The sooty critter frames are off-model, so the rigged critter is tinted to soot under the flames |
 | 21 | Drowning | ✅ received (unrequested); the water column, drops, bubbles and ripples are used, the critter frames are off-model |
+| 22 | Forest water | ⏳ requested |
+| 23 | Forest fire | ⏳ requested |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.
 Lower resolutions than the specs below are fine for now; the pipeline accepts any size.
@@ -451,6 +453,43 @@ like a colour filter, not fire.
   4. A small ash pile with the singed beanie on top, a last wisp of smoke.
 - **Particles:** embers ×3 (glowing orange specks of different sizes), smoke wisps ×3 (grey, curling
   upwards), soot flakes ×2.
+
+## 22. Forest water
+
+**Files:** `forest-water.png`, 2048×512, transparent.
+
+**When:** pools and streams in the levels. A critter that walks into the water drowns (the splash,
+bubbles and ripples from #21 already play). In the game a pool is a rectangle of any width,
+usually 60–400 sim px wide (the critter is 24) and 30–120 deep, set in a pit in the terrain.
+
+**Content:** two horizontal strips stacked on one sheet, **each seamless left to right**:
+
+1. **Surface** (top 2048×128): the water's top edge seen from the side: a thin bright surface line
+   with soft highlights, a little foam and a lily pad or two, fading into clear water below.
+   The surface line sits about 40 px from the strip's top; above it only a faint shimmer.
+2. **Body** (bottom 2048×384): the water below the surface: murky forest-green-to-teal, light at
+   the top and darker towards the bottom, soft caustic light ripples, a few specks. **Semi-transparent**
+   (about 60–80 % opaque) so the pit's soil shows through faintly.
+
+The game scrolls and gently waves both, so no animation frames are needed.
+
+## 23. Forest fire
+
+**Files:** `forest-fire.png`, 2048×1024, transparent.
+
+**When:** burning patches in the levels: a critter that walks into the fire burns (the flames,
+embers and smoke from #20 already play). In the game a fire patch is a rectangle of any width,
+usually 40–200 sim px wide and 20–40 high, standing on the ground.
+
+**Content:** what burns in a forest: smouldering brambles or a bed of glowing embers and burning twigs.
+
+1. **Flames, 4 frames** (each 2048×192, stacked in the top 768 px): a row of flames standing on a
+   flat bottom edge, **seamless left to right**, tallest in clumps, with gaps. The 4 frames loop
+   (frame 4 flows back into frame 1); the game plays them over a burning base.
+2. **Base** (bottom 2048×256): the bed the flames stand on: charred twigs, glowing coals and
+   ash, **seamless left to right**, flat bottom edge, about 80 px tall with clear space above.
+
+Painted to match the flames on the burning sheet (#20) in colour and brush style.
 
 ---
 
