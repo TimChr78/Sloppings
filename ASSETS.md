@@ -10,7 +10,7 @@ as in the **File** line, and tick them off.
 | --- | --- | --- |
 | 1 | Critter parts | ✅ received 2000×1125 (plenty of resolution); packed into `public/assets/critter/critter-*.png`. Head redo wanted: R1 |
 | 2 | Critter faces | ✅ received; works, but faked: one eye per expression is used twice. Redo wanted: R2 |
-| 3 | Critter props | ✅ received; umbrella and STOP badge were cropped by hand. Redo wanted: R3 |
+| 3 | Critter props | ✅ received; replaced by the spaced-out R3 sheet |
 | 4 | Forest rock | ✅ received 2000², seams blended by pipeline. Optional redo: R5 |
 | 5 | Forest soil | ✅ received 2000², seams blended by pipeline |
 | 6 | Grass lip strip | ✅ received 2000×500 |
@@ -19,9 +19,12 @@ as in the **File** line, and tick them off.
 | 9 | Forest backdrop mid | ✅ received 2000×1125 with transparency; parallax layer |
 | 10 | Entrance | ✅ received as one 2000×1125 sheet (closed and open side by side); chains are tiled up to the level top in-game |
 | 11 | Exit portal | ✅ received as one 2000×1125 sheet (arch and vortex); the vortex spins behind the arch, masked to its opening |
-| 12–14 | | waiting |
+| 12 | Builder plank tile | ✅ received 1024×256; tiles the builder's planks in the terrain shader |
+| 13 | Forest trap | ✅ received as one 2000×1125 sheet; opens when a critter is near, snaps, chews, resets |
+| 14 | Forest props | ✅ received as one 2000×1125 sheet; placed per level as `decor` (scenery only) |
 | 15 | Effects sprites | ✅ received 2000×1125; particles are split into separate sprites, explosion and splash play as animations |
-| 16–17 | | waiting |
+| 16 | Skill card portraits | ✅ received as one 2000×1000 sheet; shown in the skill cards |
+| 17 | HUD kit | ✅ received as one 2000×1125 sheet; top bar, 9-slice bottom bar, cards, brass buttons, icons |
 | 18 | Forest steel | ✅ received 1024², seams blended by pipeline |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.

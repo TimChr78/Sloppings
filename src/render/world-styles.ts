@@ -31,10 +31,11 @@ async function load(path: string, repeat: boolean): Promise<Texture> {
  */
 const STYLES: Record<string, () => Promise<WorldLook>> = {
   forest: async () => {
-    const [rock, soil, steel, lipTop, lipUnder, bgFar, bgMid, objects] = await Promise.all([
+    const [rock, soil, steel, plank, lipTop, lipUnder, bgFar, bgMid, objects] = await Promise.all([
       load('forest/rock.webp', true),
       load('forest/soil.webp', true),
       load('forest/steel.webp', true),
+      load('forest/plank.webp', true),
       load('forest/lip-top.webp', true),
       load('forest/lip-under.webp', true),
       load('forest/bg-far.webp', true),
@@ -45,6 +46,7 @@ const STYLES: Record<string, () => Promise<WorldLook>> = {
       rock,
       soil,
       steel,
+      plank,
       objects,
       lipTop,
       lipUnder,
@@ -52,6 +54,8 @@ const STYLES: Record<string, () => Promise<WorldLook>> = {
       soilScale: 160,
       // Two big riveted panels per repeat: each a little over two critters tall.
       steelScale: 112,
+      // One 3 px plank row; the board art is ~6.5x as long as thick.
+      plankSize: [19.5, 3],
       // 2048x512 strips: 18 px tall grass band repeating every 72 px.
       lipTopSize: [72, 18],
       lipTopSurface: 0.7,

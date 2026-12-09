@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite, TilingSprite } from 'pixi.js';
 import { BODY_H, FIRST_RELEASE_TICKS } from '../sim/constants';
+import type { Decor } from '../sim/level';
 import type { World } from '../sim/world';
 import type { Atlas } from './atlas';
 
@@ -17,6 +18,11 @@ const EXIT_FLOOR: [number, number] = [577, 915];
 const EXIT_PORTAL_CENTRE: [number, number] = [577, 610];
 /** Vortex diameter, in source px, as drawn behind the opening (the mask trims it). */
 const VORTEX_SIZE = 560;
+/** Trap frames: root centre on the source sheet (all share the base line TRAP_BASE). */
+const TRAP_ROOTS = [264, 751, 1233, 1733];
+const TRAP_BASE = 858;
+/** A ready trap opens its jaws when a walker is this close (sim px). */
+const TRAP_SENSE = 34;
 
 interface EntranceView {
   node: Container;
@@ -25,6 +31,14 @@ interface EntranceView {
   open: Sprite;
   /** Time the trapdoor dropped, in seconds of view time, or -1. */
   openedAt: number;
+}
+
+interface TrapView {
+  index: number;
+  node: Container;
+  frames: Sprite[];
+  /** View time the jaws last snapped shut, or -Infinity. */
+  snapAt: number;
 }
 
 interface ExitView {
@@ -46,17 +60,60 @@ export class LevelObjectsView {
   readonly front = new Graphics();
   private readonly entrances: EntranceView[] = [];
   private readonly exits: ExitView[] = [];
+  private readonly traps: TrapView[] = [];
+  /** Decorations drawn in front of the critters. */
+  readonly decorFront = new Container();
   private time = 0;
 
   constructor(
     private readonly atlas: Atlas,
     world: World,
   ) {
-    for (const o of world.objects) {
+    for (const d of world.level.decor ?? []) this.addDecor(d);
+    world.objects.forEach((o, i) => {
       const d = o.def;
       if (d.type === 'entrance') this.addEntrance(d.x, d.y);
       else if (d.type === 'exit') this.addExit(d.x + d.w / 2, d.y + d.h);
+      else if (d.type === 'trap') this.addTrap(i, d.x + d.w / 2, d.y + d.h);
+    });
+  }
+
+  private addDecor(d: Decor): void {
+    const frame = `decor-${d.name}`;
+    if (!this.atlas.has(frame)) {
+      console.warn(`no decoration "${d.name}"`);
+      return;
     }
+    const a = this.atlas.art(frame);
+    const s = new Sprite(this.atlas.texture(frame));
+    s.anchor.set(0.5, 1);
+    const k = d.h ? d.h / a.h : OBJ_SCALE;
+    s.scale.set(((d.flip ? -1 : 1) * k * a.w) / s.texture.width, (k * a.h) / s.texture.height);
+    // Sink the base a little so it meets uneven ground.
+    s.position.set(d.x, d.y + 2);
+    (d.front ? this.decorFront : this.back).addChild(s);
+  }
+
+  private addTrap(index: number, x: number, floorY: number): void {
+    const node = new Container();
+    node.position.set(x, floorY + 2);
+    node.scale.set(OBJ_SCALE);
+    const frames = TRAP_ROOTS.map((rx, i) => {
+      const s = this.atlas.sheetSprite(`trap-${i}`);
+      s.position.x -= rx;
+      s.position.y -= TRAP_BASE;
+      s.visible = i === 0;
+      node.addChild(s);
+      return s;
+    });
+    this.back.addChild(node);
+    this.traps.push({ index, node, frames, snapAt: -Infinity });
+  }
+
+  /** A trap caught a critter. */
+  snapTrap(objectIndex: number): void {
+    const t = this.traps.find((x) => x.index === objectIndex);
+    if (t) t.snapAt = this.time;
   }
 
   private addEntrance(x: number, y: number): void {
@@ -134,10 +191,28 @@ export class LevelObjectsView {
       x.vortex.rotation -= dt * (1.4 + 3 * x.glow);
       x.vortex.scale.set(x.base * (1 + 0.03 * Math.sin(t * 3) + 0.08 * x.glow));
     }
+    for (const tr of this.traps) this.updateTrap(tr, world, t);
     this.drawHazards(world, t);
   }
 
-  /** Water, fire and traps have no art yet. */
+  private updateTrap(tr: TrapView, world: World, t: number): void {
+    const busy = world.objects[tr.index].busy > 0;
+    const since = t - tr.snapAt;
+    let frame = 0;
+    let wobble = 0;
+    if (since < 0.12) frame = 1;
+    else if (since < 0.6) (frame = 2), (wobble = 4 * Math.sin(since * 40) * (0.6 - since));
+    else if (busy) (frame = 3), (wobble = 1.5 * Math.sin(t * 9));
+    else {
+      const near = world.critters.some((c) => c.alive && c.state === 'walk' && Math.abs(c.x - tr.node.x) < TRAP_SENSE && Math.abs(c.y - tr.node.y) < 20);
+      frame = near ? 1 : 0;
+      wobble = 1.2 * Math.sin(t * 1.3 + tr.index);
+    }
+    tr.frames.forEach((s, i) => (s.visible = i === frame));
+    tr.node.angle = wobble;
+  }
+
+  /** Water and fire have no art yet. */
   private drawHazards(world: World, t: number): void {
     const g = this.front.clear();
     for (const o of world.objects) {
@@ -149,15 +224,13 @@ export class LevelObjectsView {
         case 'fire':
           g.rect(d.x, d.y, d.w, d.h).fill({ color: 0xff7a1a, alpha: 0.55 + 0.15 * Math.sin(t * 9) });
           break;
-        case 'trap':
-          g.rect(d.x, d.y, d.w, d.h).fill({ color: o.busy > 0 ? 0x803030 : 0xd04040, alpha: 0.8 });
-          break;
       }
     }
   }
 
   destroy(): void {
     this.back.destroy({ children: true });
+    this.decorFront.destroy({ children: true });
     this.front.destroy();
   }
 }

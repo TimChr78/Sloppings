@@ -26,6 +26,18 @@ export type LevelObject =
   /** Kills one walker, then needs `cooldown` seconds to reset. */
   | ({ type: 'trap'; cooldown?: number } & Area);
 
+/** A decoration from the world's prop art, standing with its base centre at (x, y). */
+export interface Decor {
+  name: string;
+  x: number;
+  y: number;
+  /** Height in sim px (default: the prop's natural size). */
+  h?: number;
+  flip?: boolean;
+  /** Draw in front of terrain and critters instead of behind the terrain. */
+  front?: boolean;
+}
+
 export interface LevelDef {
   id: string;
   name: string;
@@ -43,6 +55,8 @@ export interface LevelDef {
   skills: Partial<Record<Skill, number>>;
   terrain: TerrainOp[];
   objects: LevelObject[];
+  /** Scenery only: the simulation never reads it. */
+  decor?: Decor[];
   camera?: { x: number; y: number };
 }
 

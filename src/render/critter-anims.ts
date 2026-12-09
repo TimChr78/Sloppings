@@ -64,13 +64,13 @@ const s = Math.sin;
  * and straight up when the arm points forward, as in a real fist grip. Swings
  * flex the wrist a little past that (up to ~140) at the moment of impact.
  */
-const PICKAXE: Prop = { frame: 'props/pickaxe', grip: [190, 345], rot: 90, scale: 1.05 };
-const HAMMER: Prop = { frame: 'props/hammer', grip: [104, 340], rot: 90, scale: 0.8 };
-const UMBRELLA: Prop = { frame: 'props/umbrella-open', grip: [318, 520], rot: 0, scale: 1.15 };
-const BOMB: Prop = { frame: 'props/bomb', grip: [118, 190], rot: 0, scale: 0.7 };
-const BADGE: Prop = { frame: 'props/stop-badge', grip: [105, 100], rot: 0, scale: 0.55 };
+const PICKAXE: Prop = { frame: 'props/pickaxe', grip: [169, 324], rot: 90, scale: 1.12 };
+const HAMMER: Prop = { frame: 'props/hammer', grip: [102, 317], rot: 90, scale: 0.86 };
+const UMBRELLA: Prop = { frame: 'props/umbrella-open', grip: [210, 367], rot: 0, scale: 1.63 };
+const BOMB: Prop = { frame: 'props/bomb', grip: [116, 198], rot: 0, scale: 0.67 };
+const BADGE: Prop = { frame: 'props/stop-badge', grip: [127, 127], rot: 0, scale: 0.44 };
 /** Drawn leaning ~40° clockwise on its sheet, so its rotations come out ~40° more forward than the others'. */
-const ICE_PICK: Prop = { frame: 'props/climbing-pick', grip: [120, 250], rot: 0, scale: 0.7 };
+const ICE_PICK: Prop = { frame: 'props/climbing-pick', grip: [108, 299], rot: 0, scale: 0.59 };
 
 function base(): Pose {
   return {

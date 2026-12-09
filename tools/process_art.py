@@ -40,16 +40,16 @@ CRITTER_PARTS = {
     "tail": (1657, 835, 1902, 1004),
 }
 CRITTER_PROPS = {
-    "pickaxe": (77, 85, 487, 526),
-    "hammer": (538, 91, 777, 525),
-    "umbrella-open": (821, 67, 1483, 692),
-    "umbrella-closing": (1494, 67, 1904, 692),
-    "plank": (97, 561, 836, 711),
-    "bomb": (128, 732, 406, 1051),
-    "spark": (440, 735, 800, 1080),
-    "stop-badge": (848, 708, 1081, 1069),
-    "harness": (1186, 596, 1521, 1067),
-    "climbing-pick": (1577, 710, 1920, 1072),
+    "pickaxe": (30, 90, 420, 527),
+    "hammer": (482, 93, 739, 523),
+    "umbrella-open": (764, 70, 1236, 544),
+    "umbrella-closing": (1254, 70, 1526, 544),
+    "plank": (1578, 224, 1970, 393),
+    "bomb": (82, 665, 378, 1021),
+    "spark": (400, 640, 820, 1060),
+    "stop-badge": (846, 601, 1154, 1086),
+    "harness": (1197, 615, 1576, 1071),
+    "climbing-pick": (1614, 622, 1951, 1069),
 }
 # Faces share one box size so each expression keeps its layout.
 _FACE_ROWS = (140, 600)
@@ -74,6 +74,36 @@ ENTRANCE_SHIFT = 860
 # Rows of the closed entrance that hold only chain; one link period, tiled upward in-game.
 ENTRANCE_CHAIN = (340, 0, 800, 60)
 EXIT_BOXES = {"exit-arch": (40, 150, 1120, 990), "vortex": (1150, 190, 1910, 950)}
+
+# Trap: four frames, same framing, base on one line.
+TRAP_FRAMES = [(30, 380, 500, 880), (520, 240, 990, 880), (1000, 380, 1515, 880), (1510, 380, 1970, 880)]
+# Forest decorations (one per box on the props sheet).
+FOREST_DECOR = {
+    "bridge": (30, 90, 700, 530),
+    "steps": (600, 180, 1075, 530),
+    "log": (1090, 180, 1545, 500),
+    "swing": (1520, 50, 1940, 700),
+    "crystal": (60, 600, 480, 1065),
+    "fern": (500, 580, 1090, 1065),
+    "lantern": (1130, 555, 1500, 1060),
+    "mushrooms": (1545, 715, 1915, 1065),
+}
+
+# HUD kit: name -> box. Icons are one row along the bottom.
+HUD_PIECES = {
+    "panel-top": (0, 0, 2000, 222),
+    "panel-bottom": (15, 222, 1985, 570),
+    "card": (330, 570, 600, 900),
+    "card-active": (650, 555, 960, 915),
+    "button": (1020, 590, 1330, 885),
+    "button-pressed": (1370, 590, 1690, 885),
+    "icon-ff": (1585, 930, 1780, 1090),
+    "icon-nuke": (1780, 905, 1990, 1115),
+}
+HUD_SKILL_ICONS = ["climber", "floater", "bomber", "blocker", "builder", "basher", "miner", "digger"]
+HUD_SKILL_ICON_X = [(40, 225), (230, 410), (425, 605), (615, 800), (805, 1005), (1000, 1205), (1205, 1385), (1385, 1585)]
+# Skill portraits: a 4x2 grid of 474 px squares.
+PORTRAITS = ["climber", "floater", "bomber", "blocker", "builder", "basher", "miner", "digger"]
 
 # Effects sheet: loose particles are split into one sprite per blob;
 # animations keep each frame whole.
@@ -243,7 +273,47 @@ def forest_objects() -> None:
     mask = np.zeros((*hole.shape, 4), np.uint8)
     mask[hole] = 255
     pieces["exit-opening"] = (mask[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1], ax + int(xs.min()), ay + int(ys.min()))
-    pack_atlas(pieces, 0.75, OUT / "forest", "objects", width=2048)
+    trap = np.asarray(Image.open(SRC / "forest-trap.png").convert("RGBA"))
+    for i, box in enumerate(TRAP_FRAMES):
+        pieces[f"trap-{i}"] = cut(trap, box, 400, True)
+    decor = np.asarray(Image.open(SRC / "forest-props.png").convert("RGBA"))
+    for name, box in FOREST_DECOR.items():
+        pieces[f"decor-{name}"] = cut(decor, box, 400, name not in ("crystal", "lantern"))
+    pack_atlas(pieces, 0.6, OUT / "forest", "objects", width=2048)
+
+
+def plank() -> None:
+    """Builder plank: the board itself, cropped tight, for the terrain shader (alpha kept for the bevels)."""
+    img = np.asarray(Image.open(SRC / "plank.png").convert("RGBA"))
+    ys, xs = np.nonzero(img[..., 3] > 128)
+    img = img[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+    Image.fromarray(img, "RGBA").resize((512, 80), Image.LANCZOS).save(OUT / "forest" / "plank.webp", quality=90, method=6)
+    print(f"  forest/plank.webp from {img.shape[1]}x{img.shape[0]}")
+
+
+def hud() -> None:
+    """HUD kit pieces and skill portraits as separate images for the HTML HUD."""
+    out = OUT / "hud"
+    out.mkdir(parents=True, exist_ok=True)
+    kit = np.asarray(Image.open(SRC / "hud-kit.png").convert("RGBA"))
+    def save(img: np.ndarray, name: str, max_h: int) -> None:
+        im = Image.fromarray(img, "RGBA")
+        if im.height > max_h:
+            im = im.resize((round(im.width * max_h / im.height), max_h), Image.LANCZOS)
+        im.save(out / f"{name}.webp", quality=90, method=6)
+        print(f"  hud/{name}.webp {im.width}x{im.height}")
+    for name, box in HUD_PIECES.items():
+        glow = name in ("card-active", "icon-ff", "icon-nuke")
+        img, _, _ = cut(kit, box, 400, not glow)
+        save(img, name, 400)
+    for name, (x0, x1) in zip(HUD_SKILL_ICONS, HUD_SKILL_ICON_X):
+        img, _, _ = cut(kit, (x0, 895, x1, 1120), 200, True)
+        save(img, f"icon-{name}", 192)
+    sheet = np.asarray(Image.open(SRC / "skill-portraits.png").convert("RGBA"))
+    for i, name in enumerate(PORTRAITS):
+        x, y = 13 + 500 * (i % 4), 13 + 500 * (i // 4)
+        img, _, _ = cut(sheet, (x - 8, y - 8, x + 482, y + 482), 400, True)
+        save(img, f"portrait-{name}", 320)
 
 
 def fx_atlas() -> None:
@@ -329,6 +399,7 @@ def main() -> None:
     material("forest-rock.png", "forest/rock.webp")
     material("forest-soil.png", "forest/soil.webp")
     material("forest-steel.png", "forest/steel.webp", 1024)
+    plank()
     print("edge strips")
     strip("forest-lip-top.png", "forest/lip-top.webp")
     strip("forest-lip-under.png", "forest/lip-under.webp")
@@ -341,6 +412,8 @@ def main() -> None:
     forest_objects()
     print("effects")
     fx_atlas()
+    print("hud")
+    hud()
 
 
 if __name__ == "__main__":

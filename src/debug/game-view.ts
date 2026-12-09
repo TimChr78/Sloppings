@@ -56,6 +56,8 @@ export class GameView {
   private camY = 0;
   private level!: LevelDef;
   private keysDown = new Set<string>();
+  /** Screen px along the bottom covered by the HUD: the camera may scroll the level's bottom up past it. */
+  private bottomInset = 0;
 
   private constructor(private readonly app: Application) {
     app.stage.addChild(this.layer);
@@ -101,12 +103,18 @@ export class GameView {
     this.objects = new LevelObjectsView(style.objects, this.world);
     this.fx?.destroy();
     this.fx = new Fx(fxAtlas, this.world.terrain);
-    this.layer.addChild(this.objects.back, this.terrainView.container, this.objects.front, this.crittersLayer, this.fx.container, this.crittersGfx);
+    this.layer.addChild(this.objects.back, this.terrainView.container, this.objects.front, this.crittersLayer, this.objects.decorFront, this.fx.container, this.crittersGfx);
     this.zoom = this.defaultZoom();
     this.camX = level.camera?.x ?? 0;
     this.camY = level.camera?.y ?? 0;
     this.clampCamera();
     this.onChange();
+  }
+
+  /** The HUD reports how much of the screen bottom its bar covers. */
+  setBottomInset(px: number): void {
+    this.bottomInset = Math.max(0, px);
+    this.clampCamera();
   }
 
   /** Player command (ignored while watching a replay). */
@@ -133,6 +141,7 @@ export class GameView {
         for (const e of w.drainEvents()) {
           this.fx?.event(e);
           if (e.type === 'sound' && e.name === 'saved') this.objects?.flareExit(e.x, e.y);
+          else if (e.type === 'trap') this.objects?.snapTrap(e.object);
         }
         this.acc -= TICK_MS;
         steps++;
@@ -153,7 +162,7 @@ export class GameView {
       x: this.camX,
       y: this.camY,
       zoom: this.zoom,
-      maxY: Math.max(0, this.level.height - this.app.screen.height / this.zoom),
+      maxY: this.maxCamY(),
       screenW: this.app.screen.width,
       screenH: this.app.screen.height,
     });
@@ -206,12 +215,21 @@ export class GameView {
     if (!this.level) return;
     const base = this.defaultZoom();
     // Never zoom out past the point where the level is smaller than the screen.
-    const fit = Math.max(this.app.screen.width / this.level.width, this.app.screen.height / this.level.height);
+    const fit = Math.max(this.app.screen.width / this.level.width, this.visibleH() / this.level.height);
     this.zoom = Math.max(base * MIN_ZOOM_FACTOR, fit, Math.min(base * MAX_ZOOM_FACTOR, this.zoom));
     const viewW = this.app.screen.width / this.zoom;
-    const viewH = this.app.screen.height / this.zoom;
     this.camX = Math.max(0, Math.min(this.level.width - viewW, this.camX));
-    this.camY = Math.max(0, Math.min(this.level.height - viewH, this.camY));
+    this.camY = Math.max(0, Math.min(this.maxCamY(), this.camY));
+  }
+
+  /** Screen height not covered by the bottom HUD bar. */
+  private visibleH(): number {
+    return Math.max(1, this.app.screen.height - this.bottomInset);
+  }
+
+  /** Lowest camera position: the level's bottom edge sits on the HUD bar. */
+  private maxCamY(): number {
+    return Math.max(0, this.level.height - this.visibleH() / this.zoom);
   }
 
   private toLevel(clientX: number, clientY: number): { x: number; y: number } {

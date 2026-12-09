@@ -12,10 +12,13 @@ export interface WorldStyle {
   lipTop: Texture;
   lipUnder: Texture;
   steel: Texture;
+  plank: Texture;
   /** World px per texture repeat. */
   rockScale: number;
   soilScale: number;
   steelScale: number;
+  /** Builder planks: world px per plank-texture repeat, and plank thickness. */
+  plankSize: [number, number];
   /** World px per strip repeat (horizontal) and strip height (vertical). */
   lipTopSize: [number, number];
   lipUnderSize: [number, number];
@@ -45,6 +48,8 @@ uniform sampler2D uSoil;
 uniform sampler2D uLipTop;
 uniform sampler2D uLipUnder;
 uniform sampler2D uSteel;
+uniform sampler2D uPlank;
+uniform vec2 uPlankP;
 uniform vec2 uOrigin;
 uniform vec2 uFieldSize;
 uniform vec3 uScale;      // rock, soil, steel: world px per repeat
@@ -64,9 +69,8 @@ vec3 materialColor(float m, vec2 w) {
   if (m < 2.5) return rock;                                               // rock
   if (m < 3.5) return texture(uSteel, w / uScale.z).rgb;                  // steel
   if (m < 4.5) {                                                          // builder plank
-    float grain = 0.88 + 0.12 * sin(w.x * 0.9 + sin(w.y * 2.1) * 2.0);
-    float seam = step(0.66, fract(w.y / 3.0)) * 0.18;
-    return vec3(0.62, 0.43, 0.25) * grain * (1.0 - seam);
+    vec4 p = texture(uPlank, w / uPlankP);
+    return mix(vec3(0.24, 0.15, 0.08), p.rgb, p.a);                       // dark gaps at the bevelled ends
   }
   float arrow = step(0.5, fract((m < 5.5 ? w.x : -w.x) / 16.0 + abs(fract(w.y / 16.0) - 0.5)));
   return rock * mix(vec3(0.75, 0.62, 0.85), vec3(0.95, 0.85, 1.0), arrow * 0.5); // one-way
@@ -164,10 +168,12 @@ export class TerrainRenderer {
             uLipTop: style.lipTop.source,
             uLipUnder: style.lipUnder.source,
             uSteel: style.steel.source,
+            uPlank: style.plank.source,
             terrainUniforms: {
               uOrigin: { value: [x - APRON, y - APRON], type: 'vec2<f32>' },
               uFieldSize: { value: [fw, fh], type: 'vec2<f32>' },
               uScale: { value: [style.rockScale, style.soilScale, style.steelScale], type: 'vec3<f32>' },
+              uPlankP: { value: style.plankSize, type: 'vec2<f32>' },
               uLipTopP: { value: [...style.lipTopSize, style.lipTopSurface, 0], type: 'vec4<f32>' },
               uLipUnderP: { value: [...style.lipUnderSize, style.lipUnderSurface, 0], type: 'vec4<f32>' },
             },
