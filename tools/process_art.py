@@ -41,15 +41,18 @@ CRITTER_PARTS = {
 NEAR_THIGH = {"cx": 834, "cy": 1352, "rx": 119, "ry": 130, "bottom": 1560}
 # Behind the thigh the torso gets dark fur, so a swinging leg never shows a hole.
 HIP_SOCKET = {"cx": 834, "cy": 1300, "rx": 112, "ry": 105, "rgb": (124, 84, 52)}
-# The ear at the back of the head is cut out so it can sit behind the head (and behind the
-# beanie's cuff, with only its tip peeking out). The hole is filled with fur; the cuff covers it.
-EAR_REAR = {"cx": 226, "cy": 252, "rx": 84, "ry": 92, "rgb": (176, 128, 84)}
-# Headwear (R6), drawn to be worn: the whole beanie and the goggles with their strap.
-HEADWEAR = {"beanie": (520, 325, 980, 730), "goggles": (1030, 405, 1475, 680)}
-# Where the beanie's crown meets the top of the folded cuff. The crown is cut off above this
-# line (plus an overlap that stays hidden behind the cuff), so it can sway on its own.
-BEANIE_CROWN_EDGE = [(520, 640), (582, 621), (645, 586), (707, 546), (770, 514), (832, 486), (870, 471), (901, 458), (920, 458), (950, 470), (980, 470)]
-BEANIE_CROWN_OVERLAP = 30
+# Boots and gloves are split off the lower legs and forearms so feet and hands turn at the ankle
+# and wrist. Each line runs along the top of the boot / glove cuff: the boot or glove is everything
+# below it; the shin or forearm keeps everything above it, plus an overlap hidden under the cuff.
+LIMB_ENDS = {
+    "leg-lower-near": ("foot-near", [(620, 1632), (675, 1634), (705, 1650), (740, 1660), (780, 1652), (830, 1652), (930, 1664)]),
+    "leg-lower-far": ("foot-far", [(1070, 1612), (1110, 1614), (1150, 1622), (1200, 1617), (1250, 1618), (1410, 1636)]),
+    "arm-lower-near": ("hand-near", [(1277, 1350), (1395, 1225), (1510, 1115), (1620, 1009)]),
+    "arm-lower-far": ("hand-far", [(1618, 1325), (1730, 1160), (1800, 1065), (1910, 917)]),
+}
+LIMB_END_OVERLAP = 30
+# The head wearing the beanie and goggles, painted as one piece (R7).
+HEAD_HAT = (366, 110, 1654, 1806)
 CRITTER_PROPS = {
     "pickaxe": (30, 90, 420, 527),
     "hammer": (482, 93, 739, 523),
@@ -297,6 +300,55 @@ def plank() -> None:
     print(f"  forest/plank.webp from {img.shape[1]}x{img.shape[0]}")
 
 
+# Forest water (#22): two strips on one sheet. The art repeats every WATER_PERIOD px; one period is
+# cut out and its wrap cross-faded over WATER_BLEND px so it tiles without the sheet's edge seam.
+WATER_PERIOD = 1000
+WATER_BLEND = 160
+WATER_SURFACE_ROWS = (0, 224)
+WATER_BODY_ROWS = (250, 500)
+
+
+def water() -> None:
+    sheet = np.asarray(Image.open(SRC / "forest-water.png").convert("RGBA")).astype(np.float32)
+    for name, (y0, y1) in (("water-surface", WATER_SURFACE_ROWS), ("water-body", WATER_BODY_ROWS)):
+        strip_ = sheet[y0:y1]
+        tile = strip_[:, :WATER_PERIOD].copy()
+        k = np.linspace(0, 1, WATER_BLEND, dtype=np.float32)
+        k = (k * k * (3 - 2 * k))[None, :, None]
+        tile[:, :WATER_BLEND] = strip_[:, WATER_PERIOD : WATER_PERIOD + WATER_BLEND] * (1 - k) + tile[:, :WATER_BLEND] * k
+        if name == "water-body":
+            tile[..., 3] = 255
+        im = Image.fromarray(np.clip(tile + 0.5, 0, 255).astype(np.uint8), "RGBA")
+        im = im.resize((1024, round(im.height * 1024 / WATER_PERIOD)), Image.LANCZOS)
+        im.save(OUT / "forest" / f"{name}.webp", quality=90, method=6)
+        print(f"  forest/{name}.webp {im.width}x{im.height}")
+
+
+# Forest fire (#23): four flame frames and a coal bed, each strip ending on a flat bottom row.
+# Like the water, the art repeats every 1000 px; one period is cut with a cross-faded wrap.
+FIRE_BOTTOMS = {"fire-0": 205, "fire-1": 428, "fire-2": 652, "fire-3": 875, "fire-base": 1098}
+# Tall enough for the glow above the tallest flames; the top rows fade out so nothing is cut flat.
+FIRE_STRIP_H = 210
+FIRE_TOP_FADE = 24
+FIRE_BLEND = 200
+
+
+def fire() -> None:
+    sheet = np.asarray(Image.open(SRC / "forest-fire.png").convert("RGBA")).astype(np.float32)
+    for name, bottom in FIRE_BOTTOMS.items():
+        strip_ = sheet[max(0, bottom - FIRE_STRIP_H) : bottom]
+        strip_ = np.pad(strip_, ((FIRE_STRIP_H - strip_.shape[0], 0), (0, 0), (0, 0)))
+        tile = strip_[:, :WATER_PERIOD].copy()
+        k = np.linspace(0, 1, FIRE_BLEND, dtype=np.float32)
+        k = (k * k * (3 - 2 * k))[None, :, None]
+        tile[:, :FIRE_BLEND] = strip_[:, WATER_PERIOD : WATER_PERIOD + FIRE_BLEND] * (1 - k) + tile[:, :FIRE_BLEND] * k
+        tile[:FIRE_TOP_FADE, :, 3] *= np.linspace(0, 1, FIRE_TOP_FADE, dtype=np.float32)[:, None]
+        im = Image.fromarray(np.clip(tile + 0.5, 0, 255).astype(np.uint8), "RGBA")
+        im = im.resize((1024, round(FIRE_STRIP_H * 1024 / WATER_PERIOD)), Image.LANCZOS)
+        im.save(OUT / "forest" / f"{name}.webp", quality=90, method=6)
+        print(f"  forest/{name}.webp {im.width}x{im.height}")
+
+
 def hud() -> None:
     """HUD kit pieces and skill portraits as separate images for the HTML HUD."""
     out = OUT / "hud"
@@ -322,6 +374,25 @@ def hud() -> None:
         save(img, f"portrait-{name}", 320)
 
 
+# Death effects (#19 splat, #20 burn, drown). Only the effects are used; the critter itself stays
+# the rigged one. Animations are listed frame by frame; loose sprites are found in a region.
+DEATH_FRAMES = {
+    "flame": ("death-burn.png", [(52, 86, 334, 549), (379, 106, 651, 548), (700, 58, 975, 549), (1010, 108, 1302, 548), (1346, 94, 1625, 549), (1669, 71, 1945, 548)]),
+    "spout": ("death-drown.png", [(43, 183, 335, 544), (372, 197, 673, 543), (697, 140, 974, 543), (1012, 177, 1304, 540), (1331, 190, 1632, 540), (1668, 246, 1945, 543)]),
+}
+DEATH_SPRITES = {
+    # name: (sheet, region, alpha floor)
+    "star": ("death-splat.png", (1375, 270, 1575, 420), 8),
+    "ring": ("death-splat.png", (1570, 295, 1985, 425), 8),
+    "ember": ("death-burn.png", (1550, 600, 1930, 765), 8),
+    "smoke": ("death-burn.png", (1550, 770, 1910, 990), 8),
+    "soot": ("death-burn.png", (1590, 990, 1770, 1085), 20),
+    "bubble": ("death-drown.png", (1560, 890, 1800, 1012), 8),
+    "drop": ("death-drown.png", (1825, 890, 2000, 1005), 8),
+    "ripple": ("death-drown.png", (1520, 1005, 1975, 1095), 8),
+}
+
+
 def fx_atlas() -> None:
     """Particle and effect-animation sprites, one sheet at full resolution."""
     sheet = np.asarray(Image.open(SRC / "fx.png").convert("RGBA"))
@@ -333,6 +404,14 @@ def fx_atlas() -> None:
     for name, boxes in FX_FRAMES.items():
         for i, box in enumerate(boxes):
             pieces[f"{name}-{i}"] = cut(sheet, box, 30, False)
+    sheets: dict[str, np.ndarray] = {}
+    load = lambda f: sheets.setdefault(f, np.asarray(Image.open(SRC / f).convert("RGBA")))
+    for name, (f, boxes) in DEATH_FRAMES.items():
+        for i, box in enumerate(boxes):
+            pieces[f"{name}-{i}"] = cut(load(f), box, 30, False)
+    for name, (f, box, floor) in DEATH_SPRITES.items():
+        for i, p in enumerate(blobs(load(f), box, 150, floor)):
+            pieces[f"{name}-{i}"] = p
     (OUT / "fx").mkdir(parents=True, exist_ok=True)
     pack_atlas(pieces, 1.0, OUT / "fx", "fx", width=2048)
 
@@ -357,35 +436,18 @@ def near_thigh(parts: np.ndarray) -> tuple[np.ndarray, np.ndarray, tuple[np.ndar
     return torso, mask, piece
 
 
-def ear_rear(parts: np.ndarray) -> tuple[np.ndarray, tuple[np.ndarray, int, int]]:
-    """Cuts the back ear off the head; returns the head sheet (hole filled with fur) and the ear piece."""
-    h, w = parts.shape[:2]
-    yy, xx = np.mgrid[0:h, 0:w]
-    e = EAR_REAR
-    mask = ((xx - e["cx"]) / e["rx"]) ** 2 + ((yy - e["cy"]) / e["ry"]) ** 2 <= 1
-    ear = parts.copy()
-    ear[~mask] = 0
-    piece = cut(ear, (e["cx"] - e["rx"] - 2, e["cy"] - e["ry"] - 2, e["cx"] + e["rx"] + 2, e["cy"] + e["ry"] + 2), 200, True)
-    head = parts.copy()
-    head[mask] = 0
-    # Fur fills the part of the hole that lies inside the skull's outline (right of the ear's root).
-    fill = mask & (xx > e["cx"] - e["rx"] * 0.1) & (yy > e["cy"] - e["ry"] * 0.6)
-    head[fill] = (*e["rgb"], 255)
-    return head, piece
-
-
-def beanie_split(beanie: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Splits the headwear sheet's beanie into crown and cuff along BEANIE_CROWN_EDGE."""
-    h, w = beanie.shape[:2]
-    xs = np.array([p[0] for p in BEANIE_CROWN_EDGE], float)
-    ys = np.array([p[1] for p in BEANIE_CROWN_EDGE], float)
-    edge = np.interp(np.arange(w), xs, ys)[None, :]
-    yy = np.arange(h)[:, None]
-    crown = beanie.copy()
-    crown[np.broadcast_to(yy >= edge + BEANIE_CROWN_OVERLAP, (h, w))] = 0
-    cuff = beanie.copy()
-    cuff[np.broadcast_to(yy < edge, (h, w))] = 0
-    return crown, cuff
+def split_below(sheet: np.ndarray, box: tuple[int, int, int, int], line: list[tuple[int, int]], overlap: int) -> tuple[np.ndarray, np.ndarray]:
+    """Splits a box of the sheet along a line y = f(x): (above, plus `overlap` px below; below)."""
+    x0, y0, x1, y1 = box
+    xs = np.array([p[0] for p in line], float)
+    ys = np.array([p[1] for p in line], float)
+    edge = np.interp(np.arange(x0, x1), xs, ys)[None, :]
+    yy = np.arange(y0, y1)[:, None]
+    above = sheet.copy()
+    below = sheet.copy()
+    above[y0:y1, x0:x1][np.broadcast_to(yy >= edge + overlap, (y1 - y0, x1 - x0))] = 0
+    below[y0:y1, x0:x1][np.broadcast_to(yy < edge, (y1 - y0, x1 - x0))] = 0
+    return above, below
 
 
 def critter_atlas() -> None:
@@ -394,14 +456,16 @@ def critter_atlas() -> None:
     parts = np.asarray(Image.open(SRC / "critter-parts.png").convert("RGBA"))
     torso_sheet, _, thigh = near_thigh(parts)
     pieces["parts/leg-upper-near"] = thigh
-    head_sheet, pieces["parts/ear-rear"] = ear_rear(parts)
-    wear = clean_alpha(np.asarray(Image.open(SRC / "critter-headwear.png").convert("RGBA")), min_blob=200)
-    crown_sheet, cuff_sheet = beanie_split(wear)
-    pieces["parts/beanie-crown"] = cut(crown_sheet, HEADWEAR["beanie"], 200, True)
-    pieces["parts/beanie-cuff"] = cut(cuff_sheet, HEADWEAR["beanie"], 200, True)
-    pieces["parts/goggles"] = cut(wear, HEADWEAR["goggles"], 200, True)
+    head_hat = np.asarray(Image.open(SRC / "critter-head-hat.png").convert("RGBA"))
+    pieces["parts/head-hat"] = cut(head_hat, HEAD_HAT, 200, True)
     for name, box in CRITTER_PARTS.items():
-        src = torso_sheet if name == "torso" else head_sheet if name == "head" else parts
+        if name == "head":
+            continue  # replaced by the head wearing the beanie and goggles (R7)
+        src = torso_sheet if name == "torso" else parts
+        if name in LIMB_ENDS:
+            end, line = LIMB_ENDS[name]
+            src, below = split_below(src, box, line, LIMB_END_OVERLAP)
+            pieces[f"parts/{end}"] = cut(below, box, 200, True)
         pieces[f"parts/{name}"] = cut(src, box, 200, True)
     props = np.asarray(Image.open(SRC / "critter-props.png").convert("RGBA"))
     for name, box in CRITTER_PROPS.items():
@@ -463,6 +527,8 @@ def main() -> None:
     material("forest-soil.png", "forest/soil.webp")
     material("forest-steel.png", "forest/steel.webp", 1024)
     plank()
+    water()
+    fire()
     print("edge strips")
     strip("forest-lip-top.png", "forest/lip-top.webp")
     strip("forest-lip-under.png", "forest/lip-under.webp")

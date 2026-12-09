@@ -2,7 +2,11 @@ import { Application, Container, Graphics, Text } from 'pixi.js';
 import type { CritterState } from '../sim/critter';
 import { poseCritter } from '../render/critter-anims';
 import { CritterRig, loadCritterAtlas, RIG_HEIGHT, setCritterDetail, type BoneName } from '../render/critter-rig';
-import { BODY_H, TICK_MS } from '../sim/constants';
+import { BODY_H, DEATH_TICKS, TICK_MS } from '../sim/constants';
+import { MAT } from '../sim/materials';
+import { Terrain } from '../sim/terrain';
+import { Atlas } from '../render/atlas';
+import { Fx } from '../render/fx';
 
 const STATES: { state: CritterState; label: string; loop: number; fuse?: boolean }[] = [
   { state: 'walk', label: 'walk', loop: 80 },
@@ -35,6 +39,7 @@ export async function rigPreview(parent: HTMLElement): Promise<void> {
   await loadCritterAtlas();
   const params = new URL(location.href).searchParams;
   if (params.has('rest')) return restPose(app);
+  if (params.has('deaths')) return deaths(app, params);
   const frozen = params.has('t') ? Number(params.get('t')) : null;
   const facing = params.get('dir') === 'left' ? -1 : 1;
   const cols = 6;
@@ -108,5 +113,58 @@ function restPose(app: Application): void {
     }
     const rb = rig.root.getLocalBounds();
     console.log(`rig local bounds: x ${Math.round(rb.x)}..${Math.round(rb.x + rb.width)} y ${Math.round(rb.y)}..${Math.round(rb.y + rb.height)}`);
+  });
+}
+
+/**
+ * ?rig&deaths: splat, burn and drown with their effects, replaying every 3 s.
+ * `&ft=<seconds>` freezes them that long after the death (for screenshots).
+ */
+async function deaths(app: Application, params: URLSearchParams): Promise<void> {
+  const atlas = await Atlas.load('fx/fx.json');
+  const kinds = ['splat', 'burn', 'drown'] as const;
+  const W = Number(params.get('w') ?? 160);
+  const H = Math.round(W * 0.56);
+  const groundY = Math.round(H * 0.66);
+  const k = Math.min(app.screen.width / (W * kinds.length), app.screen.height / H);
+  const cells = kinds.map((kind, i) => {
+    const terrain = new Terrain(W, H);
+    if (kind !== 'drown') for (let y = groundY; y < H; y++) for (let x = 0; x < W; x++) terrain.mat[y * W + x] = MAT.SOIL;
+    const cell = new Container();
+    cell.position.set(i * W * k, 0);
+    cell.scale.set(k);
+    const back = new Graphics().rect(0, groundY, W, H - groundY).fill(kind === 'drown' ? 0x1d4a5c : 0x4a3a2a);
+    const fx = new Fx(atlas, terrain);
+    const rig = new CritterRig();
+    rig.root.position.set(W / 2, groundY);
+    const front = new Graphics();
+    if (kind === 'drown') front.rect(0, groundY, W, H - groundY).fill({ color: 0x3a8fb0, alpha: 0.55 });
+    const label = new Text({ text: kind, style: { fill: 0xe8eef0, fontSize: W / 30, fontFamily: 'system-ui' } });
+    label.position.set(4, 4);
+    cell.addChild(back, rig.root, front, fx.container, label);
+    app.stage.addChild(cell);
+    return { kind, fx, rig };
+  });
+  setCritterDetail((k * app.renderer.resolution * BODY_H) / RIG_HEIGHT);
+  const view = { x: -1e5, y: -1e5, w: 0, h: 0 };
+  const frozen = params.has('ft') ? Number(params.get('ft')) : null;
+  let t = 0;
+  const step = (dt: number) => {
+    if (t === 0) for (const c of cells) c.fx.event({ type: 'sound', name: c.kind, x: W / 2, y: groundY });
+    t += dt;
+    const ticks = t * 1000 / TICK_MS;
+    for (const c of cells) {
+      c.rig.root.visible = ticks < DEATH_TICKS;
+      poseCritter(c.rig, { state: c.kind, t: ticks, seed: 1, fuse: 0, climber: false }, 1);
+      c.fx.update(dt, view);
+    }
+  };
+  if (frozen !== null) {
+    while (t < frozen) step(1 / 60);
+    return;
+  }
+  app.ticker.add((tk) => {
+    step(tk.deltaMS / 1000);
+    if (t > 3) t = 0;
   });
 }

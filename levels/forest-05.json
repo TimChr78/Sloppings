@@ -1,0 +1,36 @@
+{
+  "id": "forest-05",
+  "name": "Fern Crossing",
+  "world": "forest",
+  "tier": "trail",
+  "width": 1500,
+  "height": 640,
+  "seed": 5,
+  "total": 20,
+  "required": 18,
+  "releaseRate": 45,
+  "timeLimit": 300,
+  "skills": { "builder": 2, "blocker": 1, "bomber": 1 },
+  "terrain": [
+    { "op": "rect", "mat": "steel", "x": 0, "y": 0, "w": 24, "h": 560 },
+    { "op": "rect", "mat": "steel", "x": 1476, "y": 0, "w": 24, "h": 520 },
+    { "op": "rect", "mat": "rock", "x": 0, "y": 560, "w": 1500, "h": 80 },
+    { "op": "rect", "mat": "rock", "x": 24, "y": 360, "w": 676, "h": 200 },
+    { "op": "rect", "mat": "rock", "x": 740, "y": 380, "w": 760, "h": 180 },
+    { "op": "ellipse", "mat": "soil", "cx": 1000, "cy": 382, "rx": 240, "ry": 12 }
+  ],
+  "objects": [
+    { "type": "entrance", "x": 300, "y": 310 },
+    { "type": "exit", "x": 1320, "y": 352, "w": 24, "h": 28 },
+    { "type": "water", "x": 700, "y": 520, "w": 40, "h": 40 }
+  ],
+  "camera": { "x": 0, "y": 200 },
+  "decor": [
+    { "name": "fern", "x": 110, "y": 360, "h": 28 },
+    { "name": "lantern", "x": 470, "y": 360, "h": 38 },
+    { "name": "mushrooms", "x": 610, "y": 360, "h": 12, "front": true },
+    { "name": "log", "x": 900, "y": 370, "h": 22 },
+    { "name": "crystal", "x": 1180, "y": 380, "h": 22 },
+    { "name": "fern", "x": 1420, "y": 380, "h": 30, "flip": true }
+  ]
+}

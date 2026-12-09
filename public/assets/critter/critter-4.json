@@ -1,8 +1,32 @@
 {
  "frames": {
-  "parts/torso": {
+  "parts/head-hat": {
    "frame": {
     "x": 0,
+    "y": 0,
+    "w": 44,
+    "h": 59
+   },
+   "sourceSize": {
+    "w": 44,
+    "h": 59
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 44,
+    "h": 59
+   },
+   "art": {
+    "w": 1265,
+    "h": 1672,
+    "sheetX": 377,
+    "sheetY": 122
+   }
+  },
+  "parts/torso": {
+   "frame": {
+    "x": 46,
     "y": 0,
     "w": 22,
     "h": 28
@@ -24,33 +48,9 @@
     "sheetY": 612
    }
   },
-  "parts/head": {
-   "frame": {
-    "x": 24,
-    "y": 0,
-    "w": 18,
-    "h": 18
-   },
-   "sourceSize": {
-    "w": 18,
-    "h": 18
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 18,
-    "h": 18
-   },
-   "art": {
-    "w": 522,
-    "h": 503,
-    "sheetX": 142,
-    "sheetY": 153
-   }
-  },
   "parts/tail": {
    "frame": {
-    "x": 44,
+    "x": 70,
     "y": 0,
     "w": 19,
     "h": 16
@@ -74,7 +74,7 @@
   },
   "props/umbrella-open": {
    "frame": {
-    "x": 65,
+    "x": 91,
     "y": 0,
     "w": 15,
     "h": 15
@@ -98,7 +98,7 @@
   },
   "props/umbrella-closing": {
    "frame": {
-    "x": 82,
+    "x": 108,
     "y": 0,
     "w": 8,
     "h": 15
@@ -122,8 +122,8 @@
   },
   "props/stop-badge": {
    "frame": {
-    "x": 92,
-    "y": 0,
+    "x": 0,
+    "y": 61,
     "w": 9,
     "h": 15
    },
@@ -144,34 +144,10 @@
     "sheetY": 628
    }
   },
-  "parts/leg-lower-near": {
-   "frame": {
-    "x": 103,
-    "y": 0,
-    "w": 9,
-    "h": 14
-   },
-   "sourceSize": {
-    "w": 9,
-    "h": 14
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 9,
-    "h": 14
-   },
-   "art": {
-    "w": 267,
-    "h": 406,
-    "sheetX": 641,
-    "sheetY": 1525
-   }
-  },
   "props/harness": {
    "frame": {
-    "x": 114,
-    "y": 0,
+    "x": 11,
+    "y": 61,
     "w": 11,
     "h": 14
    },
@@ -194,8 +170,8 @@
   },
   "props/climbing-pick": {
    "frame": {
-    "x": 0,
-    "y": 30,
+    "x": 24,
+    "y": 61,
     "w": 10,
     "h": 14
    },
@@ -218,8 +194,8 @@
   },
   "props/pickaxe": {
    "frame": {
-    "x": 12,
-    "y": 30,
+    "x": 36,
+    "y": 61,
     "w": 12,
     "h": 13
    },
@@ -242,8 +218,8 @@
   },
   "props/hammer": {
    "frame": {
-    "x": 26,
-    "y": 30,
+    "x": 50,
+    "y": 61,
     "w": 7,
     "h": 13
    },
@@ -264,34 +240,10 @@
     "sheetY": 120
    }
   },
-  "parts/leg-lower-far": {
-   "frame": {
-    "x": 35,
-    "y": 30,
-    "w": 11,
-    "h": 12
-   },
-   "sourceSize": {
-    "w": 11,
-    "h": 12
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 11,
-    "h": 12
-   },
-   "art": {
-    "w": 301,
-    "h": 341,
-    "sheetX": 1093,
-    "sheetY": 1512
-   }
-  },
   "parts/leg-upper-near": {
    "frame": {
-    "x": 48,
-    "y": 30,
+    "x": 59,
+    "y": 61,
     "w": 8,
     "h": 11
    },
@@ -312,34 +264,10 @@
     "sheetY": 1222
    }
   },
-  "parts/beanie-crown": {
-   "frame": {
-    "x": 58,
-    "y": 30,
-    "w": 14,
-    "h": 11
-   },
-   "sourceSize": {
-    "w": 14,
-    "h": 11
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 14,
-    "h": 11
-   },
-   "art": {
-    "w": 403,
-    "h": 307,
-    "sheetX": 537,
-    "sheetY": 344
-   }
-  },
   "parts/arm-upper-near": {
    "frame": {
-    "x": 74,
-    "y": 30,
+    "x": 69,
+    "y": 61,
     "w": 7,
     "h": 11
    },
@@ -360,34 +288,10 @@
     "sheetY": 698
    }
   },
-  "parts/arm-lower-near": {
-   "frame": {
-    "x": 83,
-    "y": 30,
-    "w": 11,
-    "h": 11
-   },
-   "sourceSize": {
-    "w": 11,
-    "h": 11
-   },
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 11,
-    "h": 11
-   },
-   "art": {
-    "w": 320,
-    "h": 322,
-    "sheetX": 1289,
-    "sheetY": 1005
-   }
-  },
   "parts/arm-upper-far": {
    "frame": {
-    "x": 96,
-    "y": 30,
+    "x": 78,
+    "y": 61,
     "w": 7,
     "h": 11
    },
@@ -410,8 +314,8 @@
   },
   "parts/leg-upper-far": {
    "frame": {
-    "x": 105,
-    "y": 30,
+    "x": 87,
+    "y": 61,
     "w": 9,
     "h": 11
    },
@@ -434,8 +338,8 @@
   },
   "props/bomb": {
    "frame": {
-    "x": 116,
-    "y": 30,
+    "x": 98,
+    "y": 61,
     "w": 9,
     "h": 11
    },
@@ -456,10 +360,10 @@
     "sheetY": 692
    }
   },
-  "parts/arm-lower-far": {
+  "parts/foot-near": {
    "frame": {
-    "x": 0,
-    "y": 46,
+    "x": 109,
+    "y": 61,
     "w": 9,
     "h": 10
    },
@@ -474,16 +378,16 @@
     "h": 10
    },
    "art": {
-    "w": 269,
-    "h": 280,
-    "sheetX": 1630,
-    "sheetY": 990
+    "w": 267,
+    "h": 292,
+    "sheetX": 641,
+    "sheetY": 1639
    }
   },
   "props/spark": {
    "frame": {
-    "x": 11,
-    "y": 46,
+    "x": 0,
+    "y": 78,
     "w": 10,
     "h": 10
    },
@@ -504,82 +408,154 @@
     "sheetY": 701
    }
   },
-  "parts/beanie-cuff": {
+  "parts/arm-lower-near": {
    "frame": {
-    "x": 23,
-    "y": 46,
-    "w": 13,
-    "h": 9
+    "x": 12,
+    "y": 78,
+    "w": 8,
+    "h": 8
    },
    "sourceSize": {
-    "w": 13,
-    "h": 9
+    "w": 8,
+    "h": 8
    },
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 13,
-    "h": 9
+    "w": 8,
+    "h": 8
    },
    "art": {
-    "w": 378,
-    "h": 254,
-    "sheetX": 581,
-    "sheetY": 458
+    "w": 225,
+    "h": 216,
+    "sheetX": 1289,
+    "sheetY": 1005
    }
   },
-  "parts/goggles": {
+  "parts/foot-far": {
    "frame": {
-    "x": 38,
-    "y": 46,
-    "w": 14,
+    "x": 22,
+    "y": 78,
+    "w": 11,
     "h": 8
    },
    "sourceSize": {
-    "w": 14,
+    "w": 11,
     "h": 8
    },
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 14,
+    "w": 11,
     "h": 8
    },
    "art": {
-    "w": 411,
+    "w": 301,
     "h": 237,
-    "sheetX": 1045,
-    "sheetY": 424
+    "sheetX": 1093,
+    "sheetY": 1616
    }
   },
-  "parts/ear-rear": {
+  "parts/hand-near": {
    "frame": {
-    "x": 54,
-    "y": 46,
-    "w": 5,
+    "x": 35,
+    "y": 78,
+    "w": 7,
+    "h": 7
+   },
+   "sourceSize": {
+    "w": 7,
+    "h": 7
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 7,
+    "h": 7
+   },
+   "art": {
+    "w": 197,
+    "h": 202,
+    "sheetX": 1412,
+    "sheetY": 1125
+   }
+  },
+  "parts/hand-far": {
+   "frame": {
+    "x": 44,
+    "y": 78,
+    "w": 6,
+    "h": 7
+   },
+   "sourceSize": {
+    "w": 6,
+    "h": 7
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 7
+   },
+   "art": {
+    "w": 161,
+    "h": 203,
+    "sheetX": 1738,
+    "sheetY": 1067
+   }
+  },
+  "parts/arm-lower-far": {
+   "frame": {
+    "x": 52,
+    "y": 78,
+    "w": 7,
     "h": 6
    },
    "sourceSize": {
-    "w": 5,
+    "w": 7,
     "h": 6
    },
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 5,
+    "w": 7,
     "h": 6
    },
    "art": {
-    "w": 141,
-    "h": 172,
-    "sheetX": 170,
-    "sheetY": 173
+    "w": 186,
+    "h": 170,
+    "sheetX": 1630,
+    "sheetY": 990
+   }
+  },
+  "parts/leg-lower-near": {
+   "frame": {
+    "x": 61,
+    "y": 78,
+    "w": 7,
+    "h": 6
+   },
+   "sourceSize": {
+    "w": 7,
+    "h": 6
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 7,
+    "h": 6
+   },
+   "art": {
+    "w": 204,
+    "h": 165,
+    "sheetX": 666,
+    "sheetY": 1525
    }
   },
   "face/surprised-eye": {
    "frame": {
-    "x": 61,
-    "y": 46,
+    "x": 70,
+    "y": 78,
     "w": 3,
     "h": 6
    },
@@ -602,8 +578,8 @@
   },
   "face/scared-eye": {
    "frame": {
-    "x": 66,
-    "y": 46,
+    "x": 75,
+    "y": 78,
     "w": 4,
     "h": 6
    },
@@ -624,10 +600,34 @@
     "sheetY": 660
    }
   },
+  "parts/leg-lower-far": {
+   "frame": {
+    "x": 81,
+    "y": 78,
+    "w": 6,
+    "h": 5
+   },
+   "sourceSize": {
+    "w": 6,
+    "h": 5
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 5
+   },
+   "art": {
+    "w": 181,
+    "h": 140,
+    "sheetX": 1104,
+    "sheetY": 1512
+   }
+  },
   "face/neutral-eye": {
    "frame": {
-    "x": 72,
-    "y": 46,
+    "x": 89,
+    "y": 78,
     "w": 3,
     "h": 5
    },
@@ -650,8 +650,8 @@
   },
   "face/happy-eye": {
    "frame": {
-    "x": 77,
-    "y": 46,
+    "x": 94,
+    "y": 78,
     "w": 4,
     "h": 5
    },
@@ -674,8 +674,8 @@
   },
   "props/plank": {
    "frame": {
-    "x": 83,
-    "y": 46,
+    "x": 100,
+    "y": 78,
     "w": 12,
     "h": 4
    },
@@ -698,8 +698,8 @@
   },
   "face/determined-eye": {
    "frame": {
-    "x": 97,
-    "y": 46,
+    "x": 114,
+    "y": 78,
     "w": 4,
     "h": 4
    },
@@ -722,8 +722,8 @@
   },
   "face/pain-eye": {
    "frame": {
-    "x": 103,
-    "y": 46,
+    "x": 120,
+    "y": 78,
     "w": 6,
     "h": 4
    },
@@ -749,7 +749,7 @@
   "image": "critter-4.png",
   "size": {
    "w": 128,
-   "h": 64
+   "h": 128
   },
   "scale": "1",
   "artScale": 0.035,

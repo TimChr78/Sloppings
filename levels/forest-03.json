@@ -1,0 +1,38 @@
+{
+  "id": "forest-03",
+  "name": "Lily Pond",
+  "world": "forest",
+  "tier": "sprout",
+  "width": 1300,
+  "height": 560,
+  "seed": 3,
+  "total": 15,
+  "required": 12,
+  "releaseRate": 50,
+  "timeLimit": 240,
+  "skills": { "blocker": 2, "basher": 2 },
+  "terrain": [
+    { "op": "rect", "mat": "steel", "x": 0, "y": 0, "w": 24, "h": 480 },
+    { "op": "rect", "mat": "steel", "x": 1276, "y": 0, "w": 24, "h": 480 },
+    { "op": "rect", "mat": "rock", "x": 0, "y": 480, "w": 1300, "h": 80 },
+    { "op": "rect", "mat": "soil", "x": 24, "y": 360, "w": 676, "h": 40 },
+    { "op": "ellipse", "mat": "soil", "cx": 420, "cy": 402, "rx": 260, "ry": 16 },
+    { "op": "rect", "mat": "rock", "x": 24, "y": 400, "w": 176, "h": 80 },
+    { "op": "rect", "mat": "rock", "x": 180, "y": 296, "w": 22, "h": 64 },
+    { "op": "ellipse", "mat": "rock", "cx": 191, "cy": 298, "rx": 13, "ry": 8 },
+    { "op": "poly", "mat": "rock", "points": [[1000, 480], [1060, 420], [1140, 400], [1276, 390], [1276, 480]] }
+  ],
+  "objects": [
+    { "type": "entrance", "x": 420, "y": 310 },
+    { "type": "exit", "x": 90, "y": 332, "w": 24, "h": 28 },
+    { "type": "water", "x": 200, "y": 444, "w": 860, "h": 36 }
+  ],
+  "camera": { "x": 0, "y": 225 },
+  "decor": [
+    { "name": "lantern", "x": 140, "y": 360, "h": 36 },
+    { "name": "fern", "x": 250, "y": 360, "h": 24 },
+    { "name": "mushrooms", "x": 560, "y": 360, "h": 12, "front": true },
+    { "name": "crystal", "x": 1150, "y": 400, "h": 22 },
+    { "name": "fern", "x": 1230, "y": 390, "h": 28, "flip": true }
+  ]
+}

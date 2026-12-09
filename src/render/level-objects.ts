@@ -1,8 +1,9 @@
-import { Container, Graphics, Sprite, TilingSprite } from 'pixi.js';
+import { Container, Graphics, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { BODY_H, FIRST_RELEASE_TICKS } from '../sim/constants';
 import type { Decor } from '../sim/level';
 import type { World } from '../sim/world';
 import type { Atlas } from './atlas';
+import type { FireArt, WaterArt } from './world-styles';
 
 /** Sim px per source-art px for forest objects: the barrel and the arch opening come out ~40 px wide. */
 const OBJ_SCALE = 0.1;
@@ -23,6 +24,34 @@ const TRAP_ROOTS = [264, 751, 1233, 1733];
 const TRAP_BASE = 858;
 /** A ready trap opens its jaws when a walker is this close (sim px). */
 const TRAP_SENSE = 34;
+/** Water (#22): sim px per repeat of the 1024 px wide strips. */
+const WATER_REPEAT = 200;
+/** Surface strip: the surface line's row, and the strip's height, in texture px. */
+const WATER_LINE = 112;
+/** Opacity of the water body, so the pit behind shows faintly. */
+const WATER_BODY_ALPHA = 0.85;
+
+/** Fire (#23): sim px per repeat of the 1024 px strips, and flame frames per second. */
+const FIRE_REPEAT = 150;
+const FIRE_FPS = 9;
+/** Flame strip height (flames plus the glow room above them) at a patch height of 24 sim px; taller patches stretch it. */
+const FIRE_FLAME_H = 35;
+/** The flames' flat bottom edge sits this far above the ground, hidden in the coal bed. */
+const FIRE_FLAME_LIFT = 4;
+/** The patch fades out over this many sim px at each end instead of stopping in a straight cut. */
+const FIRE_END_FADE = 14;
+
+interface FireView {
+  frames: TilingSprite[];
+  phase: number;
+}
+
+interface WaterView {
+  surface: TilingSprite;
+  body: TilingSprite;
+  x: number;
+  y: number;
+}
 
 interface EntranceView {
   node: Container;
@@ -51,6 +80,34 @@ interface ExitView {
 }
 
 /**
+ * Strips repeat sideways only, but the texture repeats both ways, so the top row would be
+ * filtered with the bottom one. Sample from the first texel's centre to the last one's.
+ */
+function insetY(s: TilingSprite): void {
+  const texel = s.tileScale.y;
+  s.tilePosition.y = -texel / 2;
+  s.height -= texel;
+  s.y += texel / 2;
+}
+
+/** A strip, `w` sim px wide at 2 texels per px, opaque but for a fade at each end. */
+function endFade(w: number): Texture {
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.round(w * 2));
+  c.height = 1;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, c.width, 0);
+  const f = Math.min(0.45, FIRE_END_FADE / w);
+  g.addColorStop(0, 'rgba(255,255,255,0)');
+  g.addColorStop(f, 'rgba(255,255,255,1)');
+  g.addColorStop(1 - f, 'rgba(255,255,255,1)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, c.width, 1);
+  return Texture.from(c);
+}
+
+/**
  * Draws a level's entrances and exits from the forest object art (`back`,
  * meant to sit behind the terrain so bases sink into the ground) and
  * placeholder hazards (`front`).
@@ -63,11 +120,16 @@ export class LevelObjectsView {
   private readonly traps: TrapView[] = [];
   /** Decorations drawn in front of the critters. */
   readonly decorFront = new Container();
+  /** Water and fire, in front of the critters so a drowning one sinks into the water. */
+  readonly hazards = new Container();
+  private readonly pools: WaterView[] = [];
+  private readonly fires: FireView[] = [];
   private time = 0;
 
   constructor(
     private readonly atlas: Atlas,
     world: World,
+    art?: { water: WaterArt; fire: FireArt },
   ) {
     for (const d of world.level.decor ?? []) this.addDecor(d);
     world.objects.forEach((o, i) => {
@@ -75,6 +137,8 @@ export class LevelObjectsView {
       if (d.type === 'entrance') this.addEntrance(d.x, d.y);
       else if (d.type === 'exit') this.addExit(d.x + d.w / 2, d.y + d.h);
       else if (d.type === 'trap') this.addTrap(i, d.x + d.w / 2, d.y + d.h);
+      else if (d.type === 'water' && art) this.addWater(art.water, d.x, d.y, d.w, d.h);
+      else if (d.type === 'fire' && art) this.addFire(art.fire, d.x, d.y, d.w, d.h);
     });
   }
 
@@ -92,6 +156,57 @@ export class LevelObjectsView {
     // Sink the base a little so it meets uneven ground.
     s.position.set(d.x, d.y + 2);
     (d.front ? this.decorFront : this.back).addChild(s);
+  }
+
+  private addWater(art: WaterArt, x: number, y: number, w: number, h: number): void {
+    const k = WATER_REPEAT / art.body.width;
+    // The body fills the pool, its light-to-dark gradient stretched to the pool's depth.
+    const top = Math.min(4, h / 2);
+    const body = new TilingSprite({ texture: art.body, width: w, height: h - top });
+    body.position.set(x, y + top);
+    body.tileScale.set(k, (h - top) / art.body.height);
+    body.alpha = WATER_BODY_ALPHA;
+    insetY(body);
+    // The surface strip's line sits on the pool's top; its foam and spray reach above it.
+    const above = WATER_LINE * k;
+    const surface = new TilingSprite({ texture: art.surface, width: w, height: Math.min(art.surface.height * k, above + h) });
+    surface.position.set(x, y - above);
+    surface.tileScale.set(k);
+    this.hazards.addChild(body, surface);
+    this.pools.push({ surface, body, x, y });
+  }
+
+  private addFire(art: FireArt, x: number, y: number, w: number, h: number): void {
+    const k = FIRE_REPEAT / art.base.width;
+    const ground = y + h;
+    // Flames: one sprite per frame, cross-faded in turn; taller patches get taller flames.
+    const flameH = (FIRE_FLAME_H * h) / 24;
+    const node = new Container();
+    const frames = art.frames.map((tex) => {
+      const s = new TilingSprite({ texture: tex, width: w, height: flameH });
+      s.position.set(x, ground - FIRE_FLAME_LIFT - flameH);
+      s.tileScale.set(k, flameH / tex.height);
+      s.tilePosition.x = -x;
+      insetY(s);
+      node.addChild(s);
+      return s;
+    });
+    // The coal bed in front hides the flames' flat bottom edge; it sinks a little into the ground.
+    const baseH = art.base.height * k;
+    const base = new TilingSprite({ texture: art.base, width: w, height: baseH });
+    base.position.set(x, ground + 2 - baseH);
+    base.tileScale.set(k);
+    base.tilePosition.x = -x;
+    insetY(base);
+    node.addChild(base);
+    const mask = new Sprite(endFade(w));
+    const top = ground - FIRE_FLAME_LIFT - flameH - 2;
+    mask.position.set(x, top);
+    mask.setSize(w, ground + 4 - top);
+    node.addChild(mask);
+    node.mask = mask;
+    this.hazards.addChild(node);
+    this.fires.push({ frames, phase: (x * 0.37) % 4 });
   }
 
   private addTrap(index: number, x: number, floorY: number): void {
@@ -192,6 +307,19 @@ export class LevelObjectsView {
       x.vortex.scale.set(x.base * (1 + 0.03 * Math.sin(t * 3) + 0.08 * x.glow));
     }
     for (const tr of this.traps) this.updateTrap(tr, world, t);
+    for (const f of this.fires) {
+      // Frame i fades in as frame i-1 fades out; the four loop.
+      const pos = (t * FIRE_FPS + f.phase) % 4;
+      const i = Math.floor(pos);
+      const blend = pos - i;
+      f.frames.forEach((s, j) => (s.alpha = j === i ? 1 - blend : j === (i + 1) % 4 ? blend : 0));
+    }
+    for (const p of this.pools) {
+      // Tile from world x so neighbouring pools line up; surface and body drift apart slowly.
+      p.surface.tilePosition.x = -p.x + t * 7;
+      p.body.tilePosition.x = -p.x - t * 3;
+      p.surface.y = p.y - WATER_LINE * p.surface.tileScale.y + 0.6 * Math.sin(t * 1.4);
+    }
     this.drawHazards(world, t);
   }
 
@@ -212,16 +340,18 @@ export class LevelObjectsView {
     tr.node.angle = wobble;
   }
 
-  /** Water and fire have no art yet. */
+  /** Placeholders for water and fire when the world has no art for them. */
   private drawHazards(world: World, t: number): void {
     const g = this.front.clear();
     for (const o of world.objects) {
       const d = o.def;
       switch (d.type) {
         case 'water':
+          if (this.pools.length) break;
           g.rect(d.x, d.y, d.w, d.h).fill({ color: 0x3a8fd0, alpha: 0.7 });
           break;
         case 'fire':
+          if (this.fires.length) break;
           g.rect(d.x, d.y, d.w, d.h).fill({ color: 0xff7a1a, alpha: 0.55 + 0.15 * Math.sin(t * 9) });
           break;
       }
@@ -231,6 +361,7 @@ export class LevelObjectsView {
   destroy(): void {
     this.back.destroy({ children: true });
     this.decorFront.destroy({ children: true });
+    this.hazards.destroy({ children: true });
     this.front.destroy();
   }
 }

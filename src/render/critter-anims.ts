@@ -6,7 +6,7 @@ import { RIG_HEIGHT, type BoneName, type CritterRig } from './critter-rig';
  * Procedural poses for the cut-out critter. Angles are degrees, positive is
  * clockwise. For a critter facing right: a limb hanging down swings
  * *forward* with negative angles; the body leans forward with positive ones.
- * Offsets are art px (the rig is ~1890 art px tall).
+ * Offsets are art px (the rig is ~1860 art px tall).
  */
 
 export type Expression = 'neutral' | 'happy' | 'determined' | 'surprised' | 'scared' | 'pain';
@@ -131,7 +131,6 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     p.rot.tail = 10 * s(a);
     p.rot.tailMid = 10 * s(a - 0.9);
     p.rot.tailTip = 12 * s(a - 1.8);
-    p.rot.beanieCrown = -3 * s(a * 2 - 1.2);
     p.lean = 3;
     if (i.fuse > 0) p.face = 'scared';
   },
@@ -148,7 +147,6 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     p.rot.tail = 30;
     p.rot.tailMid = 15 + 8 * s(t * 0.9 - 1);
     p.rot.tailTip = 15 + 10 * s(t * 0.9 - 2);
-    p.rot.beanieCrown = -8 + 3 * s(t * 0.9 - 1.5);
     p.face = t > 12 ? 'scared' : 'surprised';
   },
   float(p, t) {
@@ -298,7 +296,7 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
   },
   drown(p, t) {
     const w = s(t * 0.5);
-    p.off.body = [0, t * 9];
+    p.off.body = [0, t * 40]; // sinks about its own height
     p.rot.armUpperNear = -160 + 25 * w;
     p.rot.armUpperFar = -150 - 25 * w;
     p.rot.armLowerNear = -20;
@@ -311,9 +309,10 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     p.rot.armUpperNear = -150 + 40 * w;
     p.rot.armUpperFar = -140 - 40 * w;
     walkLegs(p, (t / 8) % 1, 0.8);
-    const k = Math.min(1, t / 30);
-    const c = Math.round(255 - 170 * k);
-    p.tint = (255 << 16) | (Math.round(c * 0.8) << 8) | Math.round(c * 0.6);
+    // Scorched to soot black under the flames (drawn by the effects layer).
+    const k = Math.min(1, t / 26);
+    const c = 255 - 200 * k;
+    p.tint = (Math.round(c) << 16) | (Math.round(c * 0.92) << 8) | Math.round(c * 0.85);
     p.alpha = 1 - Math.max(0, (t - 24) / 16);
     p.face = 'pain';
   },
@@ -344,9 +343,6 @@ const ALL_BONES: BoneName[] = [
   'tailMid',
   'tailTip',
   'head',
-  'earFar',
-  'beanie',
-  'beanieCrown',
   'armUpperNear',
   'armLowerNear',
   'armUpperFar',
@@ -355,7 +351,28 @@ const ALL_BONES: BoneName[] = [
   'legLowerNear',
   'legUpperFar',
   'legLowerFar',
+  'footNear',
+  'footFar',
+  'handNear',
+  'handFar',
 ];
+
+/**
+ * How much the feet keep their soles flat on the ground (0 = they turn with the shin). Walking
+ * keeps some roll, so the step still lifts off the heel; in the air the feet just hang.
+ */
+const FOOT_PLANT: Partial<Record<CritterState, number>> = {
+  walk: 0.6,
+  bash: 0.6,
+  burn: 0.5,
+  block: 1,
+  build: 1,
+  shrug: 1,
+  mine: 1,
+  dig: 1,
+  ohno: 1,
+  exiting: 1,
+};
 
 /**
  * Poses `rig` for the given critter state. `dir` flips it to face left;
@@ -369,7 +386,7 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
     p.overhead = { ...BOMB, scale: 0.8, rot: 8 * s(input.t * 0.6) };
   }
 
-  // Idle life: blink every few seconds; tail, ear and beanie never fully still.
+  // Idle life: blink every few seconds; tail never fully still.
   const time = input.t + input.seed * 37;
   if (p.face !== 'happy' && p.face !== 'pain') {
     const cyc = time % 150;
@@ -381,9 +398,18 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
   p.rot.tail = tail + 5 * s(tw);
   p.rot.tailMid = (p.rot.tailMid ?? 0) + 0.6 * tail + 7 * s(tw - 0.9);
   p.rot.tailTip = (p.rot.tailTip ?? 0) + 0.5 * tail + 9 * s(tw - 1.8);
-  p.rot.earFar = (p.rot.earFar ?? 0) - 3 * s(time * 0.05 + 1);
-  // The crown of the beanie trails the head a beat behind.
-  p.rot.beanieCrown = (p.rot.beanieCrown ?? 0) - 0.7 * (p.rot.head ?? 0) + 1.5 * s(time * 0.09);
+
+  // Feet: undo the leg's rotation (and the lean) so the soles stay on the ground.
+  const plant = FOOT_PLANT[input.state] ?? 0;
+  const deg = (r: number) => (r * 180) / Math.PI;
+  for (const [foot, upper, lower] of [
+    ['footNear', 'legUpperNear', 'legLowerNear'],
+    ['footFar', 'legUpperFar', 'legLowerFar'],
+  ] as const) {
+    if (p.rot[foot] !== undefined || plant === 0) continue;
+    const leg = (p.rot[upper] ?? 0) + (p.rot[lower] ?? 0) + deg(rig.bone(upper).restRot + rig.bone(lower).restRot);
+    p.rot[foot] = -plant * (leg + p.lean);
+  }
 
   for (const name of ALL_BONES) {
     const b = rig.bone(name);
@@ -406,8 +432,8 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
 
   const prop = (at: BoneName, pr: Prop | null, unbend = 0) =>
     rig.setProp(at, pr?.frame ?? null, pr?.grip, (pr?.rot ?? 0) - unbend, pr?.scale ?? 1, pr?.front ?? false);
-  prop('handNear', p.hand, ARM_BEND.armLowerNear);
-  prop('handFar', p.handFar, ARM_BEND.armLowerFar);
+  prop('gripNear', p.hand, ARM_BEND.armLowerNear);
+  prop('gripFar', p.handFar, ARM_BEND.armLowerFar);
   prop('chest', p.chest);
   prop('overhead', p.overhead);
 }

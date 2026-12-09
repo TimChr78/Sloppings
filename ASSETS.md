@@ -26,15 +26,18 @@ as in the **File** line, and tick them off.
 | 16 | Skill card portraits | ✅ received as one 2000×1000 sheet; shown in the skill cards |
 | 17 | HUD kit | ✅ received as one 2000×1125 sheet; top bar, 9-slice bottom bar, cards, brass buttons, icons |
 | 18 | Forest steel | ✅ received 1024², seams blended by pipeline |
-| 19 | Splat | ⏳ requested |
-| 20 | Burning | ⏳ requested |
+| 19 | Splat | ✅ received; the dust ring and stars are used. The critter frames are off-model (other style, other animal), so the rigged critter plays the splat |
+| 20 | Burning | ✅ received; flames, embers, smoke and soot are used. The sooty critter frames are off-model, so the rigged critter is tinted to soot under the flames |
+| 21 | Drowning | ✅ received (unrequested); the water column, drops, bubbles and ripples are used, the critter frames are off-model |
+| 22 | Forest water | ✅ received 2000×500 (opaque body, art repeats every 1000 px); one period is cut and its wrap cross-faded by the pipeline, the body made 85 % opaque in game |
+| 23 | Forest fire | ✅ received 2000×1125; 4 flame frames (aligned, looping) and the coal bed. One 1000 px period cut per strip with a cross-faded wrap; patch ends fade out in game |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.
 Lower resolutions than the specs below are fine for now; the pipeline accepts any size.
 
 ## Redo list
 
-R1–R4 were delivered; R1 (front-facing head) is kept for menus, R2 and R4 are in the game. R6 (beanie and goggles) is in the game; its separate cuff and strap-back pieces are unused (the cuff is cut from the whole beanie, so they match, and the goggles' own strap covers the side in view).
+R1–R4 were delivered; R1 (front-facing head) is kept for menus, R2 and R4 are in the game. R7 (the head wearing beanie and goggles, one piece) is in the game; it replaced R4's head and R6.
 
 These work in the game today, but each needed a workaround or falls short of its brief. Same rules as
 below. Highest value first.
@@ -132,7 +135,29 @@ scale of the R4 head (the beanie about 500 px wide).
 above the brow and covering the top ear, rear ear tip peeking out behind the cuff, goggles on the
 cuff's front slope. Only used to place the pieces; the head can be repainted roughly.
 
-### R5. Forest rock at full size (optional)
+### R7. Head with beanie and goggles as one piece (replaces R4's head and R6)
+
+**File:** `critter-head-hat.png`, 2000×2000, transparent.
+
+**Why:** a head, cuff, crown, goggles and strap put together from separate pieces never quite sit
+right. One painting of the head wearing them does, and the rig turns it as one piece.
+
+**Content:** the R4 head, **at the same size and in the same spot as on `critter-parts.png`** (so the
+neck still fits the torso), wearing the knitted ochre beanie with the pom-pom and the brass goggles,
+painted as one picture:
+
+- **Side profile facing right**, as in the in-game reference (`art/reference/critter-side.png`).
+- **Beanie:** worn low, the cuff across the forehead just above the brow, covering the top ear;
+  the crown slouches slightly back with the pom-pom at the back.
+- **Goggles:** pushed up and resting on the cuff's front slope, the strap running back around
+  the cuff and disappearing behind the head.
+- **Rear ear:** only its rounded top peeking out behind the cuff.
+- **Eye area left as plain fur:** no eye, eyelids or brow. The game draws the eye (with its brow)
+  from R2 for each expression, so it must not be painted in. Nose, muzzle and the smile stay
+  painted, as on R4.
+- Nothing below the jaw: the neck fur ends where R4's head ends.
+
+
 
 **File:** `forest-rock.png`, 2048×2048 or larger (delivered: 2000×2000). It is fine as is; a larger
 version reduces visible repeats on 4K screens.
@@ -428,6 +453,43 @@ like a colour filter, not fire.
   4. A small ash pile with the singed beanie on top, a last wisp of smoke.
 - **Particles:** embers ×3 (glowing orange specks of different sizes), smoke wisps ×3 (grey, curling
   upwards), soot flakes ×2.
+
+## 22. Forest water
+
+**Files:** `forest-water.png`, 2048×512, transparent.
+
+**When:** pools and streams in the levels. A critter that walks into the water drowns (the splash,
+bubbles and ripples from #21 already play). In the game a pool is a rectangle of any width,
+usually 60–400 sim px wide (the critter is 24) and 30–120 deep, set in a pit in the terrain.
+
+**Content:** two horizontal strips stacked on one sheet, **each seamless left to right**:
+
+1. **Surface** (top 2048×128): the water's top edge seen from the side: a thin bright surface line
+   with soft highlights, a little foam and a lily pad or two, fading into clear water below.
+   The surface line sits about 40 px from the strip's top; above it only a faint shimmer.
+2. **Body** (bottom 2048×384): the water below the surface: murky forest-green-to-teal, light at
+   the top and darker towards the bottom, soft caustic light ripples, a few specks. **Semi-transparent**
+   (about 60–80 % opaque) so the pit's soil shows through faintly.
+
+The game scrolls and gently waves both, so no animation frames are needed.
+
+## 23. Forest fire
+
+**Files:** `forest-fire.png`, 2048×1024, transparent.
+
+**When:** burning patches in the levels: a critter that walks into the fire burns (the flames,
+embers and smoke from #20 already play). In the game a fire patch is a rectangle of any width,
+usually 40–200 sim px wide and 20–40 high, standing on the ground.
+
+**Content:** what burns in a forest: smouldering brambles or a bed of glowing embers and burning twigs.
+
+1. **Flames, 4 frames** (each 2048×192, stacked in the top 768 px): a row of flames standing on a
+   flat bottom edge, **seamless left to right**, tallest in clumps, with gaps. The 4 frames loop
+   (frame 4 flows back into frame 1); the game plays them over a burning base.
+2. **Base** (bottom 2048×256): the bed the flames stand on: charred twigs, glowing coals and
+   ash, **seamless left to right**, flat bottom edge, about 80 px tall with clear space above.
+
+Painted to match the flames on the burning sheet (#20) in colour and brush style.
 
 ---
 

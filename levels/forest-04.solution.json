@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "level": "forest-04",
+  "commands": [
+    {
+      "tick": 442,
+      "type": "assign",
+      "critter": 1,
+      "skill": "miner"
+    }
+  ]
+}
