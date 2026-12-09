@@ -45,7 +45,14 @@ NEAR_THIGH = {"cx": 834, "cy": 1352, "rx": 119, "ry": 130, "bottom": 1560}
 # head fills that. Everything below this line (the cuff's lower edge) is removed.
 BEANIE_CUFF_EDGE = [(880, 532), (930, 474), (1000, 414), (1060, 374), (1120, 348), (1180, 337), (1250, 332), (1300, 330)]
 # Behind the thigh the torso gets dark fur, so a swinging leg never shows a hole.
-HIP_SOCKET = {"cx": 834, "cy": 1300, "rx": 112, "ry": 105, "rgb": (104, 66, 40)}
+HIP_SOCKET = {"cx": 834, "cy": 1300, "rx": 112, "ry": 105, "rgb": (124, 84, 52)}
+# The ear at the back of the head is cut out so it can sit behind the head (and behind the
+# beanie's cuff, with only its tip peeking out). The hole is filled with fur; the cuff covers it.
+EAR_REAR = {"cx": 226, "cy": 252, "rx": 84, "ry": 92, "rgb": (176, 128, 84)}
+# Where the beanie's crown meets the top of the folded cuff. The crown is cut off above this
+# line (plus an overlap that stays hidden behind the cuff), so it can sway on its own.
+BEANIE_CROWN_EDGE = [(790, 405), (809, 394), (851, 366), (894, 316), (951, 280), (1016, 244), (1080, 223), (1151, 209), (1209, 205), (1244, 216), (1273, 251), (1300, 300)]
+BEANIE_CROWN_OVERLAP = 28
 CRITTER_PROPS = {
     "pickaxe": (30, 90, 420, 527),
     "hammer": (482, 93, 739, 523),
@@ -366,15 +373,51 @@ def trim_beanie(parts: np.ndarray) -> np.ndarray:
     return out
 
 
+def ear_rear(parts: np.ndarray) -> tuple[np.ndarray, tuple[np.ndarray, int, int]]:
+    """Cuts the back ear off the head; returns the head sheet (hole filled with fur) and the ear piece."""
+    h, w = parts.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    e = EAR_REAR
+    mask = ((xx - e["cx"]) / e["rx"]) ** 2 + ((yy - e["cy"]) / e["ry"]) ** 2 <= 1
+    ear = parts.copy()
+    ear[~mask] = 0
+    piece = cut(ear, (e["cx"] - e["rx"] - 2, e["cy"] - e["ry"] - 2, e["cx"] + e["rx"] + 2, e["cy"] + e["ry"] + 2), 200, True)
+    head = parts.copy()
+    head[mask] = 0
+    # Fur fills the part of the hole that lies inside the skull's outline (right of the ear's root).
+    fill = mask & (xx > e["cx"] - e["rx"] * 0.1) & (yy > e["cy"] - e["ry"] * 0.6)
+    head[fill] = (*e["rgb"], 255)
+    return head, piece
+
+
+def beanie_split(beanie: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Splits the (trimmed) beanie sheet into crown and cuff along BEANIE_CROWN_EDGE."""
+    h, w = beanie.shape[:2]
+    xs = np.array([p[0] for p in BEANIE_CROWN_EDGE], float)
+    ys = np.array([p[1] for p in BEANIE_CROWN_EDGE], float)
+    edge = np.interp(np.arange(w), xs, ys)[None, :]
+    yy = np.arange(h)[:, None]
+    crown = beanie.copy()
+    crown[np.broadcast_to(yy >= edge + BEANIE_CROWN_OVERLAP, (h, w))] = 0
+    cuff = beanie.copy()
+    cuff[np.broadcast_to(yy < edge, (h, w))] = 0
+    return crown, cuff
+
+
 def critter_atlas() -> None:
     """Packs critter parts, eyes and props into one sprite sheet (PixiJS JSON format), at several detail levels."""
     pieces: dict[str, tuple[np.ndarray, int, int]] = {}
     parts = np.asarray(Image.open(SRC / "critter-parts.png").convert("RGBA"))
     torso_sheet, _, thigh = near_thigh(parts)
     pieces["parts/leg-upper-near"] = thigh
-    beanie_sheet = trim_beanie(parts)
+    crown_sheet, cuff_sheet = beanie_split(trim_beanie(parts))
+    head_sheet, pieces["parts/ear-rear"] = ear_rear(parts)
     for name, box in CRITTER_PARTS.items():
-        src = torso_sheet if name == "torso" else beanie_sheet if name == "beanie" else parts
+        if name == "beanie":
+            pieces["parts/beanie-crown"] = cut(crown_sheet, box, 200, True)
+            pieces["parts/beanie-cuff"] = cut(cuff_sheet, box, 200, True)
+            continue
+        src = torso_sheet if name == "torso" else head_sheet if name == "head" else parts
         pieces[f"parts/{name}"] = cut(src, box, 200, True)
     props = np.asarray(Image.open(SRC / "critter-props.png").convert("RGBA"))
     for name, box in CRITTER_PROPS.items():

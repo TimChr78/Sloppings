@@ -1,4 +1,4 @@
-import { Assets, Container, Sprite, type Spritesheet, type Texture } from 'pixi.js';
+import { Assets, Container, Mesh, MeshGeometry, Sprite, type Spritesheet, type Texture } from 'pixi.js';
 import { BODY_H } from '../sim/constants';
 
 /** Feet to beanie top in art px, at rest. */
@@ -6,12 +6,18 @@ export const RIG_HEIGHT = 1890;
 
 export type BoneName =
   | 'body'
+  | 'pelvis'
   | 'torso'
+  | 'chest'
+  | 'neck'
   | 'tail'
+  | 'tailMid'
+  | 'tailTip'
   | 'head'
-  | 'earNear'
   | 'earFar'
+  | 'face'
   | 'beanie'
+  | 'beanieCrown'
   | 'goggles'
   | 'eyeNear'
   | 'eyeFar'
@@ -27,7 +33,6 @@ export type BoneName =
   | 'legLowerFar'
   | 'handNear'
   | 'handFar'
-  | 'chest'
   | 'overhead';
 
 interface BoneDef {
@@ -41,101 +46,169 @@ interface BoneDef {
   joint?: [number, number];
   /**
    * Where the joint attaches to the parent, in the parent's sheet px (a point on the parent's piece).
+   * A bone without a frame has no piece of its own: its children use its parent's sheet px.
    * For the root bone: the offset from the feet.
    */
   at: [number, number];
   scale?: [number, number];
+  /** Rest rotation in degrees (clockwise); poses add to it. */
+  rot?: number;
+  /** Draw the frame as a mesh bent by a chain of child bones instead of a rigid sprite. */
+  skin?: SkinDef;
   /** Children, back to front. A child listed before `'self'` draws behind this bone's sprite. */
   children?: (BoneDef | 'self')[];
+}
+
+interface SkinDef {
+  /** Bones of the chain after this one (each a descendant of the previous), base to tip. */
+  chain: BoneName[];
+  /** The piece's centre line, base to tip, in sheet px: vertices follow the bone of the part they sit nearest. */
+  centre: [number, number][];
+  /** Grid of vertices over the piece (columns, rows). */
+  grid: [number, number];
+  /** Half-width of the blend between neighbouring bones, in px along the centre line. */
+  blend: number;
 }
 
 /**
  * The side-profile critter (parts sheet R4) as a tree of bones, back to front.
  * Every point is measured on the delivered sheet, so a piece's joint and the
  * spot it attaches to on its parent can be read straight off the image.
- * The body's joint is the near hip; the root puts the feet at (0, 0).
+ *
+ * root (on the ground, between the feet)
+ *   pelvis (groin) - far arm, far leg, tail chain, torso, near leg, near arm
+ *     torso - chest, neck - head pivot (base of the skull)
+ *       head - rear ear (behind), face (eyes, nose, mouth), beanie cuff - crown (behind), goggles
+ *
+ * The far shoulder and hip sit forward of the near ones (the body is turned a little towards
+ * the viewer), so the limbs on the two sides never stack. Elbows and knees pivot on the seam
+ * where the upper piece overlaps the lower one; hips and shoulders at the centre of the
+ * piece's rounded top, so it turns in place inside its socket instead of pulling out of it.
  */
 const SKELETON: BoneDef = {
   name: 'body',
-  joint: [836, 1268],
-  at: [0, -621],
+  joint: [941, 1897],
+  at: [0, 0],
   children: [
     {
-      name: 'armUpperFar',
-      frame: 'parts/arm-upper-far',
-      joint: [1612, 748],
-      at: [880, 792],
+      name: 'pelvis',
+      at: [880, 1262],
       children: [
         {
-          name: 'armLowerFar',
-          frame: 'parts/arm-lower-far',
-          joint: [1688, 1018],
-          at: [1604, 968],
-          children: ['self', { name: 'handFar', at: [1848, 1228] }],
+          name: 'armUpperFar',
+          frame: 'parts/arm-upper-far',
+          joint: [1590, 772],
+          at: [1100, 792],
+          rot: -10,
+          children: [
+            {
+              name: 'armLowerFar',
+              frame: 'parts/arm-lower-far',
+              joint: [1688, 1022],
+              at: [1604, 972],
+              rot: -24,
+              children: ['self', { name: 'handFar', at: [1848, 1228] }],
+            },
+            'self',
+          ],
         },
-        'self',
-      ],
-    },
-    {
-      name: 'legUpperFar',
-      frame: 'parts/leg-upper-far',
-      joint: [1165, 1262],
-      at: [868, 1258],
-      scale: [1.1, 1.1],
-      children: [{ name: 'legLowerFar', frame: 'parts/leg-lower-far', joint: [1188, 1540], at: [1196, 1478] }, 'self'],
-    },
-    { name: 'tail', frame: 'parts/tail', joint: [640, 1300], at: [775, 1190], scale: [0.88, 0.88] },
-    {
-      name: 'torso',
-      frame: 'parts/torso',
-      joint: [836, 1268],
-      at: [836, 1268],
-      children: ['self', { name: 'chest', at: [1060, 930] }],
-    },
-    {
-      name: 'legUpperNear',
-      frame: 'parts/leg-upper-near',
-      joint: [834, 1270],
-      at: [836, 1268],
-      children: [{ name: 'legLowerNear', frame: 'parts/leg-lower-near', joint: [750, 1562], at: [832, 1522] }, 'self'],
-    },
-    {
-      name: 'head',
-      frame: 'parts/head',
-      joint: [330, 600],
-      at: [1005, 668],
-      children: [
-        { name: 'earNear', at: [140, 240] },
-        { name: 'earFar', at: [140, 240] },
-        'self',
-        { name: 'nose', at: [510, 390] },
-        { name: 'mouth', at: [440, 470] },
-        { name: 'eyeFar', at: [440, 318] },
-        { name: 'eyeNear', frame: 'face/neutral-eye', at: [438, 318], scale: [0.72, 0.9] },
         {
-          name: 'beanie',
-          frame: 'parts/beanie',
-          joint: [960, 400],
-          at: [322, 214],
-          children: ['self', { name: 'goggles', frame: 'parts/goggles', joint: [1620, 335], at: [1150, 330], scale: [0.5, 0.5] }],
+          name: 'legUpperFar',
+          frame: 'parts/leg-upper-far',
+          joint: [1160, 1290],
+          at: [952, 1262],
+          scale: [1.1, 1.1],
+          rot: -7,
+          children: [{ name: 'legLowerFar', frame: 'parts/leg-lower-far', joint: [1192, 1542], at: [1200, 1480], rot: 3 }, 'self'],
         },
-        { name: 'overhead', at: [330, -120] },
-      ],
-    },
-    {
-      name: 'armUpperNear',
-      frame: 'parts/arm-upper-near',
-      joint: [1366, 756],
-      at: [850, 800],
-      children: [
         {
-          name: 'armLowerNear',
-          frame: 'parts/arm-lower-near',
-          joint: [1338, 1048],
-          at: [1346, 980],
-          children: ['self', { name: 'handNear', at: [1528, 1246] }],
+          name: 'tail',
+          frame: 'parts/tail',
+          joint: [640, 1336],
+          at: [792, 1178],
+          scale: [0.88, 0.88],
+          skin: {
+            chain: ['tailMid', 'tailTip'],
+            centre: [[640, 1335], [560, 1370], [475, 1398], [360, 1420], [260, 1410], [195, 1345], [185, 1245], [240, 1130], [262, 1085]],
+            grid: [10, 9],
+            blend: 45,
+          },
+          children: ['self', { name: 'tailMid', at: [398, 1413], children: [{ name: 'tailTip', at: [193, 1321] }] }],
         },
-        'self',
+        {
+          name: 'torso',
+          frame: 'parts/torso',
+          joint: [880, 1262],
+          at: [880, 1262],
+          children: [
+            'self',
+            { name: 'chest', at: [1060, 930] },
+            {
+              name: 'neck',
+              at: [1010, 690],
+              children: [
+                {
+                  name: 'head',
+                  frame: 'parts/head',
+                  joint: [340, 530],
+                  at: [1015, 598],
+                  children: [
+                    { name: 'earFar', frame: 'parts/ear-rear', joint: [272, 300], at: [222, 290], rot: -28 },
+                    'self',
+                    {
+                      name: 'face',
+                      at: [440, 380],
+                      children: [
+                        { name: 'nose', at: [510, 390] },
+                        { name: 'mouth', at: [440, 470] },
+                        { name: 'eyeFar', at: [440, 318] },
+                        { name: 'eyeNear', frame: 'face/neutral-eye', at: [438, 318], scale: [0.72, 0.9] },
+                      ],
+                    },
+                    {
+                      name: 'beanie',
+                      frame: 'parts/beanie-cuff',
+                      joint: [960, 400],
+                      at: [342, 240],
+                      rot: 9,
+                      children: [
+                        { name: 'beanieCrown', frame: 'parts/beanie-crown', joint: [1040, 236], at: [1040, 236], rot: -4 },
+                        'self',
+                        { name: 'goggles', frame: 'parts/goggles', joint: [1620, 335], at: [1178, 330], scale: [0.44, 0.44], rot: 36 },
+                      ],
+                    },
+                    { name: 'overhead', at: [330, -120] },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'legUpperNear',
+          frame: 'parts/leg-upper-near',
+          joint: [834, 1335],
+          at: [834, 1335],
+          rot: 5,
+          children: [{ name: 'legLowerNear', frame: 'parts/leg-lower-near', joint: [773, 1565], at: [855, 1525], rot: -3 }, 'self'],
+        },
+        {
+          name: 'armUpperNear',
+          frame: 'parts/arm-upper-near',
+          joint: [1377, 780],
+          at: [848, 808],
+          rot: 4,
+          children: [
+            {
+              name: 'armLowerNear',
+              frame: 'parts/arm-lower-near',
+              joint: [1342, 1053],
+              at: [1350, 985],
+              children: ['self', { name: 'handNear', at: [1528, 1246] }],
+            },
+            'self',
+          ],
+        },
       ],
     },
   ],
@@ -149,6 +222,141 @@ export interface Bone {
   readonly restY: number;
   readonly restSX: number;
   readonly restSY: number;
+  /** Rest rotation in radians. */
+  readonly restRot: number;
+}
+
+/** A piece drawn as a mesh whose vertices follow a chain of bones (linear blend skinning). */
+class Skin {
+  readonly mesh: Mesh;
+  /** Rest vertex positions in the skinned bone's local space. */
+  private readonly rest: Float32Array;
+  /** Per vertex, a weight for each bone of the chain (the skinned bone itself first). */
+  private readonly weights: Float32Array;
+  /** Joint of each chain bone in the skinned bone's local space, at rest. */
+  private readonly joints: [number, number][];
+
+  constructor(
+    readonly frame: string,
+    joint: [number, number],
+    def: SkinDef,
+    private readonly chain: Container[],
+  ) {
+    const a = artInfo(frame);
+    const [cols, rows] = def.grid;
+    const n = cols * rows;
+    const pos = new Float32Array(n * 2);
+    const uvs = new Float32Array(n * 2);
+    // Arc length along the centre line, and of each chain joint (projected onto it).
+    const c = def.centre;
+    const cum = [0];
+    for (let i = 1; i < c.length; i++) cum.push(cum[i - 1] + Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]));
+    const along = (x: number, y: number): number => {
+      let best = Infinity;
+      let s = 0;
+      for (let i = 1; i < c.length; i++) {
+        const [x0, y0] = c[i - 1];
+        const dx = c[i][0] - x0;
+        const dy = c[i][1] - y0;
+        const len2 = dx * dx + dy * dy;
+        const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / len2));
+        const d = Math.hypot(x0 + t * dx - x, y0 + t * dy - y);
+        if (d < best) {
+          best = d;
+          s = cum[i - 1] + t * (cum[i] - cum[i - 1]);
+        }
+      }
+      return s;
+    };
+    this.joints = [[0, 0]];
+    const jointAlong = [0];
+    let sheetJoint = joint;
+    for (const node of chain) {
+      sheetJoint = [sheetJoint[0] + node.position.x, sheetJoint[1] + node.position.y];
+      this.joints.push([sheetJoint[0] - joint[0], sheetJoint[1] - joint[1]]);
+      jointAlong.push(along(sheetJoint[0], sheetJoint[1]));
+    }
+    const k = chain.length + 1;
+    this.weights = new Float32Array(n * k);
+    const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+    for (let r = 0; r < rows; r++) {
+      for (let q = 0; q < cols; q++) {
+        const i = r * cols + q;
+        const u = q / (cols - 1);
+        const v = r / (rows - 1);
+        const x = a.sheetX + u * a.w;
+        const y = a.sheetY + v * a.h;
+        pos[i * 2] = x - joint[0];
+        pos[i * 2 + 1] = y - joint[1];
+        uvs[i * 2] = u;
+        uvs[i * 2 + 1] = v;
+        // Share of the vertex past each joint; a bone's weight is its share minus the next one's.
+        const s = along(x, y);
+        let prev = 1;
+        for (let j = 1; j <= k; j++) {
+          const past = j < k ? smooth((s - jointAlong[j] + def.blend) / (2 * def.blend)) : 0;
+          this.weights[i * k + j - 1] = prev - past;
+          prev = past;
+        }
+      }
+    }
+    const idx: number[] = [];
+    for (let r = 0; r < rows - 1; r++) {
+      for (let q = 0; q < cols - 1; q++) {
+        const i = r * cols + q;
+        idx.push(i, i + 1, i + cols, i + 1, i + cols + 1, i + cols);
+      }
+    }
+    this.rest = pos;
+    const geometry = new MeshGeometry({ positions: pos.slice(), uvs, indices: new Uint32Array(idx) });
+    this.mesh = new Mesh({ geometry, texture: critterTexture(frame) });
+  }
+
+  setTexture(t: Texture): void {
+    if (this.mesh.texture !== t) this.mesh.texture = t;
+  }
+
+  /** Moves the vertices to follow the chain's current rotations. */
+  update(): void {
+    const k = this.chain.length + 1;
+    // Each bone's skinning transform: rest pose -> current pose, in the skinned bone's space.
+    const m: number[][] = [[1, 0, 0, 1, 0, 0]];
+    let acc = [1, 0, 0, 1, 0, 0];
+    for (let j = 0; j < this.chain.length; j++) {
+      const node = this.chain[j];
+      const cos = Math.cos(node.rotation);
+      const sin = Math.sin(node.rotation);
+      // acc = acc * (translate(pos) * rotate)
+      const [a, b, c, d, tx, ty] = acc;
+      const px = node.position.x;
+      const py = node.position.y;
+      acc = [a * cos + c * sin, b * cos + d * sin, a * -sin + c * cos, b * -sin + d * cos, a * px + c * py + tx, b * px + d * py + ty];
+      // Skinning: undo the rest translation of the joint, then apply the current transform.
+      const [jx, jy] = this.joints[j + 1];
+      const [a2, b2, c2, d2, tx2, ty2] = acc;
+      m.push([a2, b2, c2, d2, tx2 - (a2 * jx + c2 * jy), ty2 - (b2 * jx + d2 * jy)]);
+    }
+    const buf = this.mesh.geometry.getBuffer('aPosition');
+    const out = buf.data as Float32Array;
+    const rest = this.rest;
+    const w = this.weights;
+    for (let i = 0; i < rest.length / 2; i++) {
+      const x = rest[i * 2];
+      const y = rest[i * 2 + 1];
+      let ox = 0;
+      let oy = 0;
+      for (let j = 0; j < k; j++) {
+        const wt = w[i * k + j];
+        if (wt === 0) continue;
+        const t = m[j];
+        ox += wt * (t[0] * x + t[2] * y + t[4]);
+        oy += wt * (t[1] * x + t[3] * y + t[5]);
+      }
+      out[i * 2] = ox;
+      out[i * 2 + 1] = oy;
+    }
+    buf.update();
+  }
 }
 
 /** Atlas detail levels (fraction of the original art), largest first; see tools/process_art.py. */
@@ -240,6 +448,7 @@ export class CritterRig {
   /** Frame and extra scale shown by each sprite, so textures can be swapped when the atlas level changes. */
   private readonly frames = new Map<Sprite, string>();
   private readonly propScale = new Map<Sprite, number>();
+  private readonly skins: Skin[] = [];
   private version = levelVersion;
 
   constructor() {
@@ -256,7 +465,9 @@ export class CritterRig {
     const node = new Container();
     let sprite: Sprite | null = null;
     let joint: [number, number] = def.joint ?? def.at;
-    if (def.frame) {
+    if (def.frame && def.skin) {
+      joint = def.joint!;
+    } else if (def.frame) {
       sprite = new Sprite();
       const [w, h] = applyFrame(sprite, def.frame);
       this.frames.set(sprite, def.frame);
@@ -267,19 +478,34 @@ export class CritterRig {
     const restX = def.at[0] - parentJoint[0];
     const restY = def.at[1] - parentJoint[1];
     const [sx, sy] = def.scale ?? [1, 1];
+    const restRot = ((def.rot ?? 0) * Math.PI) / 180;
     node.position.set(restX, restY);
     node.scale.set(sx, sy);
+    node.rotation = restRot;
     parent.addChild(node);
-    this.bones.set(def.name, { name: def.name, node, sprite, restX, restY, restSX: sx, restSY: sy });
+    this.bones.set(def.name, { name: def.name, node, sprite, restX, restY, restSX: sx, restSY: sy, restRot });
     const kids = def.children ?? ['self'];
     if (!kids.includes('self')) kids.unshift('self');
+    let selfAt = -1;
     for (const k of kids) {
       if (k === 'self') {
+        selfAt = node.children.length;
         if (sprite) node.addChild(sprite);
       } else {
         this.build(k, node, joint);
       }
     }
+    if (def.frame && def.skin) {
+      const chain = def.skin.chain.map((n) => this.bone(n).node);
+      const skin = new Skin(def.frame, joint, def.skin, chain);
+      node.addChildAt(skin.mesh, selfAt);
+      this.skins.push(skin);
+    }
+  }
+
+  /** Bends skinned pieces (the tail) to their chain's current pose. Call after posing. */
+  updateSkins(): void {
+    for (const sk of this.skins) sk.update();
   }
 
   /** Swaps every texture to the current atlas level if it changed since the last call. */
@@ -287,6 +513,7 @@ export class CritterRig {
     if (this.version === levelVersion) return;
     this.version = levelVersion;
     for (const [sprite, frame] of this.frames) applyFrame(sprite, frame, this.propScale.get(sprite) ?? 1);
+    for (const sk of this.skins) sk.setTexture(critterTexture(sk.frame));
   }
 
   setFrame(name: BoneName, frame: string): void {
