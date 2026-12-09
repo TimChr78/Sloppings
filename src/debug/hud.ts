@@ -50,6 +50,8 @@ export class Hud {
   private pausedBeforeMenu = false;
   /** What Enter does on the results panel. */
   private primary: (() => void) | null = null;
+  /** An extra line for the results panel, e.g. that a play-test's solution went to the editor. */
+  resultNote = '';
 
   constructor(
     root: HTMLElement,
@@ -197,6 +199,7 @@ export class Hud {
       <h2>${title}</h2>
       <p class="score"><b>${r.saved}</b> of ${r.total} saved <span>· needed ${r.required}</span></p>
       ${best}
+      ${this.resultNote ? `<p class="best new">${this.resultNote}</p>` : ''}
       <div class="actions"></div>`;
     const actions = this.results.querySelector('.actions')!;
     const retry = () => void this.start(level);

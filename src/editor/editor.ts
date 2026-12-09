@@ -1,4 +1,4 @@
-import { SKILLS, type Decor, type LevelDef, type LevelObject, type TerrainOp } from '../sim/level';
+import { SKILLS, type Decor, type LevelDef, type LevelObject, type Replay, type TerrainOp } from '../sim/level';
 import { worldStyle, type WorldLook } from '../render/world-styles';
 import { EditorView, same, START_VIEW } from './editor-view';
 import { formatLevel } from './format';
@@ -19,6 +19,7 @@ import {
   type Selection,
 } from './shapes';
 import { ID_PATTERN, validateLevel, type Issue } from './validate';
+import { formatSolution, PLAYTEST_KEY, SOLUTION_KEY, verify, type PlaytestMessage, type SolutionMessage, type Verdict } from './verify';
 import './editor.css';
 
 type Tool = 'select' | 'rect' | 'ellipse' | 'poly' | 'entrance' | 'exit' | 'water' | 'fire' | 'trap' | 'decor';
@@ -47,6 +48,13 @@ interface Draft {
   level: LevelDef;
   /** The level as last saved or opened, to show unsaved changes. */
   savedText: string;
+  /** The winning run recorded by play-testing, if any. */
+  solution?: Replay | null;
+}
+
+interface Library {
+  levels: LevelDef[];
+  solutions: Record<string, Replay>;
 }
 
 interface DragState {
@@ -108,19 +116,20 @@ export async function bootEditor(root: HTMLElement): Promise<void> {
     <div class="ed-panel"></div>
     <div class="ed-status"></div>`;
   const view = await EditorView.create(root.querySelector('.ed-canvas')!, look);
-  new Editor(root, view, look, await loadLevels());
+  new Editor(root, view, look, await loadLibrary());
 }
 
 /**
  * The levels to open. In development they come from the dev server, so this page never imports
  * the level files and saving one doesn't hot-reload the editor; a build uses the bundled ones.
  */
-async function loadLevels(): Promise<LevelDef[]> {
+async function loadLibrary(): Promise<Library> {
   if (import.meta.env.DEV) {
     const res = await fetch('/__editor/levels');
-    if (res.ok) return (await res.json()) as LevelDef[];
+    if (res.ok) return (await res.json()) as Library;
   }
-  return (await import('../sim/levels')).LEVELS;
+  const { LEVELS, SOLUTIONS } = await import('../sim/levels');
+  return { levels: LEVELS, solutions: SOLUTIONS };
 }
 
 class Editor {
@@ -143,6 +152,10 @@ class Editor {
   private issues: Issue[] = [];
   private readonly decorNames: string[];
   private readonly levels: LevelDef[];
+  private readonly solutions: Record<string, Replay>;
+  private solution: Replay | null = null;
+  private verdict: Verdict = verify(newLevel(), null);
+  private verifyTimer = 0;
   private readonly top: HTMLElement;
   private readonly tools: HTMLElement;
   private readonly panel: HTMLElement;
@@ -152,9 +165,10 @@ class Editor {
     root: HTMLElement,
     private readonly view: EditorView,
     private readonly look: WorldLook,
-    levels: LevelDef[],
+    library: Library,
   ) {
-    this.levels = levels;
+    this.levels = library.levels;
+    this.solutions = library.solutions;
     this.top = root.querySelector('.ed-top')!;
     this.tools = root.querySelector('.ed-tools')!;
     this.panel = root.querySelector('.ed-panel')!;
@@ -169,9 +183,11 @@ class Editor {
     if (bundled) {
       this.level = clone(bundled);
       this.savedText = formatLevel(bundled);
+      this.solution = this.solutions[bundled.id] ?? null;
     } else if (draft) {
       this.level = draft.level;
       this.savedText = draft.savedText;
+      this.solution = draft.solution ?? null;
     } else {
       this.level = newLevel();
       // An untouched new level has nothing to lose: only changes to it count as unsaved.
@@ -184,7 +200,48 @@ class Editor {
     this.view.fit();
     this.changed({ terrain: false, objects: false });
     this.bindInput();
+    this.listenForSolutions();
     view.app.ticker.add((t) => this.frame(t.deltaMS / 1000));
+  }
+
+  // ---- play-testing -------------------------------------------------------------
+
+  /** Opens the level as it is now in the game, in a second tab that is reused on later plays. */
+  private play(): void {
+    const errors = this.issues.filter((i) => i.severity === 'error');
+    if (errors.length) return alert(`Fix these first:\n\n${errors.map((e) => '• ' + e.message).join('\n')}`);
+    try {
+      localStorage.setItem(PLAYTEST_KEY, JSON.stringify({ level: this.level } satisfies PlaytestMessage));
+    } catch {
+      return alert("Can't play-test: this browser blocks local storage.");
+    }
+    window.open('./?play=draft', 'critter-playtest');
+  }
+
+  /** A win in the play-test tab arrives as a storage event: keep it as the level's solution. */
+  private listenForSolutions(): void {
+    window.addEventListener('storage', (e) => {
+      if (e.key !== SOLUTION_KEY || !e.newValue) return;
+      const msg = JSON.parse(e.newValue) as SolutionMessage;
+      if (msg.id !== this.level.id) return;
+      this.solution = msg.replay;
+      this.changed({ terrain: false, objects: false });
+      this.verifyNow();
+      this.flash(this.verdict.status === 'won' ? 'Solution recorded: the level is verified' : 'Solution recorded, but the level changed since');
+    });
+  }
+
+  /** Re-checks the solution against the current level (debounced: replaying takes a moment). */
+  private scheduleVerify(): void {
+    clearTimeout(this.verifyTimer);
+    this.verifyTimer = window.setTimeout(() => this.verifyNow(), 350);
+  }
+
+  private verifyNow(): void {
+    clearTimeout(this.verifyTimer);
+    this.verdict = verify(this.level, this.solution);
+    this.refreshTop();
+    this.buildPanel();
   }
 
   // ---- state ------------------------------------------------------------------
@@ -200,7 +257,7 @@ class Editor {
 
   private saveDraft(): void {
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ level: this.level, savedText: this.savedText } satisfies Draft));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ level: this.level, savedText: this.savedText, solution: this.solution } satisfies Draft));
     } catch {
       // Storage full or blocked: the level is still in memory.
     }
@@ -229,6 +286,7 @@ class Editor {
     this.buildPanel();
     this.refreshTop();
     this.saveDraft();
+    this.scheduleVerify();
   }
 
   private selectionExists(s: Selection): boolean {
@@ -263,6 +321,7 @@ class Editor {
     this.checkpoint();
     this.level = level ? clone(level) : newLevel(this.freeId());
     this.savedText = formatLevel(this.level);
+    this.solution = level ? (this.solutions[level.id] ?? null) : null;
     this.selection = null;
     const url = new URL(location.href);
     url.searchParams.set('edit', level ? level.id : '');
@@ -606,6 +665,7 @@ class Editor {
     if (mod && key === 'z') return e.preventDefault(), e.shiftKey ? this.redo() : this.undo();
     if (mod && key === 'y') return e.preventDefault(), this.redo();
     if (mod && key === 's') return e.preventDefault(), void this.save();
+    if (mod && e.key === 'Enter') return e.preventDefault(), this.play();
     if (mod && key === 'd') return e.preventDefault(), this.duplicate();
     if (mod) return;
     if (e.key === ' ') return e.preventDefault(), void (this.spaceDown = true);
@@ -722,13 +782,20 @@ class Editor {
     if (!ID_PATTERN.test(id)) return alert('Give the level a valid id first (lower-case letters, digits and dashes).');
     const existing = this.levels.find((l) => l.id === id);
     if (existing && formatLevel(existing) !== this.savedText && !confirm(`A level "${id}" already exists. Overwrite it?`)) return;
+    this.verifyNow();
+    const verified = this.verdict.status === 'won' && this.solution;
+    if (!verified && !confirm(`${this.verdict.message}\n\nEvery level in the game needs a winning solution (CI replays them all). Save without one?`)) return;
+    const files: Record<string, string> = { '.json': text };
+    if (verified) files['.solution.json'] = formatSolution(this.solution!, id);
     if (import.meta.env.DEV) {
-      const res = await fetch('/__editor/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, files: { '.json': text } }) });
+      const res = await fetch('/__editor/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, files }) });
       if (!res.ok) return alert(`Saving failed: ${await res.text()}`);
     } else {
-      download(`${id}.json`, text);
+      for (const [suffix, body] of Object.entries(files)) download(`${id}${suffix}`, body);
     }
-    const saved = import.meta.env.DEV ? `Saved levels/${id}.json` : `Downloaded ${id}.json: put it in levels/`;
+    if (verified) this.solutions[id] = { ...this.solution!, level: id };
+    const what = verified ? `levels/${id}.json and its solution` : `levels/${id}.json (no solution)`;
+    const saved = import.meta.env.DEV ? `Saved ${what}` : `Downloaded ${id}.json${verified ? ' and its solution' : ''}: put them in levels/`;
     this.savedText = text;
     const i = this.levels.findIndex((l) => l.id === id);
     if (i >= 0) this.levels[i] = clone(this.level);
@@ -762,6 +829,8 @@ class Editor {
       <span class="ed-flash"></span>
       <span class="ed-grow"></span>
       <span class="ed-issues-count"></span>
+      <span class="ed-verdict"></span>
+      <button data-act="play" title="Play-test in a new tab; win to record the solution (Ctrl+Enter)">▶ Play</button>
       <button data-act="download" title="Download the level as JSON">Download</button>
       <button data-act="save" class="primary" title="Save (Ctrl+S)">${import.meta.env.DEV ? 'Save to levels/' : 'Save'}</button>`;
     const open = this.top.querySelector('.ed-open') as HTMLSelectElement;
@@ -780,6 +849,7 @@ class Editor {
         else if (act === 'redo') this.redo();
         else if (act === 'fit') this.view.fit();
         else if (act === 'save') void this.save();
+        else if (act === 'play') this.play();
         else if (act === 'download') download(`${this.level.id}.json`, formatLevel(this.level));
         b.blur();
       }),
@@ -798,6 +868,11 @@ class Editor {
     const count = this.top.querySelector('.ed-issues-count') as HTMLElement;
     count.textContent = errors ? `${errors} error${errors > 1 ? 's' : ''}` : warnings ? `${warnings} warning${warnings > 1 ? 's' : ''}` : '✓ No problems';
     count.className = `ed-issues-count ${errors ? 'bad' : warnings ? 'warn' : 'ok'}`;
+    const v = this.top.querySelector('.ed-verdict') as HTMLElement;
+    const short = { none: 'Not verified', won: '✓ Verified', lost: '✗ Solution fails', error: '✗ Can’t verify' } as const;
+    v.textContent = short[this.verdict.status];
+    v.title = this.verdict.message;
+    v.className = `ed-verdict ${this.verdict.status}`;
   }
 
   private buildTools(): void {
@@ -984,7 +1059,7 @@ class Editor {
 
     const issues = document.createElement('div');
     issues.className = 'ed-issues';
-    issues.innerHTML = `<h3>Problems</h3>${this.issues.length ? '' : '<p class="ed-note">None found.</p>'}`;
+    issues.innerHTML = `<h3>Solution</h3><p class="ed-verdict-line ${this.verdict.status}">${esc(this.verdict.message)}</p><h3>Problems</h3>${this.issues.length ? '' : '<p class="ed-note">None found.</p>'}`;
     for (const i of this.issues) {
       const b = document.createElement('button');
       b.className = `ed-issue ${i.severity}`;

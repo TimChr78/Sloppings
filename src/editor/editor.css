@@ -47,3 +47,8 @@ body.editing #game, body.editing #hud { display: none; }
 .ed-issue:disabled { cursor: default; }
 
 .ed-status { grid-area: status; padding: 0.3em 0.8em; background: #0c1418; border-top: 1px solid var(--edge); color: var(--muted); font-size: 0.9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-verdict { font-weight: 600; }
+.ed-verdict.won, .ed-verdict-line.won { color: var(--ok); }
+.ed-verdict.none, .ed-verdict-line.none { color: var(--muted); }
+.ed-verdict.lost, .ed-verdict.error, .ed-verdict-line.lost, .ed-verdict-line.error { color: #ff8a8a; }
+.ed-verdict-line { line-height: 1.4; margin: 0.2em 0 0.6em; }
