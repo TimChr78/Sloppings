@@ -32,7 +32,7 @@ Lower resolutions than the specs below are fine for now; the pipeline accepts an
 
 ## Redo list
 
-R1–R4 were delivered; R1 (front-facing head) is kept for menus, R2 and R4 are in the game.
+R1–R4 were delivered; R1 (front-facing head) is kept for menus, R2 and R4 are in the game. R6 is open.
 
 These work in the game today, but each needed a workaround or falls short of its brief. Same rules as
 below. Highest value first.
@@ -96,6 +96,40 @@ upper arm. ≥ 40 px apart.
 Resolution of the parts is **not** an issue: the critter is ~1190 px tall in the delivered sheet and
 is never drawn larger than ~400 px (4K, max zoom). If a large critter is ever needed (menus), send the
 parts split over several images rather than one huge sheet.
+
+### R6. Beanie and goggles made for the rig (replaces the beanie and goggles of R4)
+
+**Files:** `critter-headwear-worn.png` and `critter-headwear.png`, both 2000×2000, transparent.
+
+**What was wrong:** the R4 beanie and goggles were drawn as loose objects, not as something worn.
+The beanie is tilted and shows its dark inside, so the game cuts the inside away along a guessed line
+and splits the crown off by another guess. The goggles are seen from above at their own angle, so
+on the head they look stuck on rather than resting on the cuff.
+
+**Content:** a knitted beanie and brass goggles, **drawn on the R4 head**: same side profile facing
+right, same scale, same palette and knit as before (ochre `#E0A03A`, leather `#6B3E22`, brass `#C9A04A`).
+
+1. `critter-headwear-worn.png`: the **R4 head exactly where it sits on `critter-parts.png`**
+   (same pixel position and size; copy the head layer across) wearing the beanie and goggles.
+   This is the placement reference; it is not used in the game.
+2. `critter-headwear.png`: the same canvas, the head removed, and the pieces below each **in exactly
+   the position they have in the worn image** (so they line up when the two images are stacked), but
+   pulled apart if they overlap: then move each piece straight up by a whole number of 100 px and say
+   by how much. Separate pieces, ≥ 40 px apart:
+   - **Cuff:** the folded band only. It wraps around the skull and sits low: across the forehead just
+     above the brow, covering the top (near) ear completely, and down the back of the head to about
+     the top of the rear ear. Its bottom edge follows the head; **no inside of the hat showing**
+     anywhere.
+   - **Crown with pom-pom:** the knitted top above the cuff, tilted slightly back. Continue its knit
+     **~60 px down below where the cuff covers it**; that part is hidden behind the cuff and lets the
+     crown sway without opening a gap.
+   - **Goggles:** resting on the front-upper slope of the cuff, tipped forward to follow it; seen
+     from the side, so one lens shows (the far one at most as a sliver behind it). The strap runs
+     back along the cuff. Draw the **strap's back half as a separate piece** (the part that
+     disappears behind the head), so the game can put it behind the beanie.
+   - **Rear ear (optional):** the ear at the back of the head, whole, the way it would look with the
+     cuff over its base, so only its tip peeks out behind the cuff. If skipped, the game keeps the
+     one cut from the R4 head.
 
 ### R5. Forest rock at full size (optional)
 
