@@ -6,7 +6,7 @@ import { RIG_HEIGHT, type BoneName, type CritterRig } from './critter-rig';
  * Procedural poses for the cut-out critter. Angles are degrees, positive is
  * clockwise. For a critter facing right: a limb hanging down swings
  * *forward* with negative angles; the body leans forward with positive ones.
- * Offsets are art px (the rig is ~1190 art px tall).
+ * Offsets are art px (the rig is ~1890 art px tall).
  */
 
 export type Expression = 'neutral' | 'happy' | 'determined' | 'surprised' | 'scared' | 'pain';
@@ -53,6 +53,8 @@ interface Prop {
   grip: [number, number];
   rot: number;
   scale: number;
+  /** Drawn over the paw (held in the palm) instead of behind it (a handle in the fist). */
+  front?: boolean;
 }
 
 const TAU = Math.PI * 2;
@@ -64,13 +66,13 @@ const s = Math.sin;
  * and straight up when the arm points forward, as in a real fist grip. Swings
  * flex the wrist a little past that (up to ~140) at the moment of impact.
  */
-const PICKAXE: Prop = { frame: 'props/pickaxe', grip: [190, 345], rot: 90, scale: 1.05 };
-const HAMMER: Prop = { frame: 'props/hammer', grip: [104, 340], rot: 90, scale: 0.8 };
-const UMBRELLA: Prop = { frame: 'props/umbrella-open', grip: [318, 520], rot: 0, scale: 1.15 };
-const BOMB: Prop = { frame: 'props/bomb', grip: [118, 190], rot: 0, scale: 0.7 };
-const BADGE: Prop = { frame: 'props/stop-badge', grip: [105, 100], rot: 0, scale: 0.55 };
+const PICKAXE: Prop = { frame: 'props/pickaxe', grip: [169, 324], rot: 90, scale: 1.68 };
+const HAMMER: Prop = { frame: 'props/hammer', grip: [102, 317], rot: 90, scale: 1.29 };
+const UMBRELLA: Prop = { frame: 'props/umbrella-open', grip: [210, 367], rot: 0, scale: 2.44 };
+const BOMB: Prop = { frame: 'props/bomb', grip: [116, 198], rot: 0, scale: 1.01, front: true };
+const BADGE: Prop = { frame: 'props/stop-badge', grip: [127, 127], rot: 0, scale: 0.66 };
 /** Drawn leaning ~40° clockwise on its sheet, so its rotations come out ~40° more forward than the others'. */
-const ICE_PICK: Prop = { frame: 'props/climbing-pick', grip: [120, 250], rot: 0, scale: 0.7 };
+const ICE_PICK: Prop = { frame: 'props/climbing-pick', grip: [108, 299], rot: 0, scale: 0.89 };
 
 function base(): Pose {
   return {
@@ -126,7 +128,10 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     p.rot.armUpperFar = -22 * s(a);
     p.rot.armLowerFar = -12 + 8 * s(a);
     p.rot.head = 2 * s(a * 2);
-    p.rot.tail = 12 * s(a);
+    p.rot.tail = 10 * s(a);
+    p.rot.tailMid = 10 * s(a - 0.9);
+    p.rot.tailTip = 12 * s(a - 1.8);
+    p.rot.beanieCrown = -3 * s(a * 2 - 1.2);
     p.lean = 3;
     if (i.fuse > 0) p.face = 'scared';
   },
@@ -141,6 +146,9 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
     p.rot.legUpperFar = 10 - 10 * w;
     p.rot.legLowerFar = 30;
     p.rot.tail = 30;
+    p.rot.tailMid = 15 + 8 * s(t * 0.9 - 1);
+    p.rot.tailTip = 15 + 10 * s(t * 0.9 - 2);
+    p.rot.beanieCrown = -8 + 3 * s(t * 0.9 - 1.5);
     p.face = t > 12 ? 'scared' : 'surprised';
   },
   float(p, t) {
@@ -320,21 +328,25 @@ const ANIMS: Partial<Record<CritterState, (p: Pose, t: number, i: PoseInput) => 
 };
 
 /**
- * Each arm is one rigid whole-arm sprite drawn with the elbow already bent, so
- * at rotation 0 the paw points this many degrees forward of straight down.
- * Poses are written as if a straight arm hangs at 0; this cancels the drawn
- * bend (and props in the hand are turned back by the same amount).
+ * The forearms are drawn angled forward (paw ahead of the elbow), so at
+ * rotation 0 they point this many degrees forward of straight down. Poses are
+ * written as if a straight arm hangs at 0; this cancels the drawn angle (and
+ * props in the hand are turned back by the same amount).
  */
-const ARM_BEND: Partial<Record<BoneName, number>> = { armLowerNear: 22, armLowerFar: 31 };
+const ARM_BEND: Partial<Record<BoneName, number>> = { armLowerNear: 43, armLowerFar: 36 };
 
 const ALL_BONES: BoneName[] = [
   'body',
+  'pelvis',
   'torso',
+  'neck',
   'tail',
+  'tailMid',
+  'tailTip',
   'head',
-  'earNear',
   'earFar',
   'beanie',
+  'beanieCrown',
   'armUpperNear',
   'armLowerNear',
   'armUpperFar',
@@ -354,42 +366,46 @@ export function poseCritter(rig: CritterRig, input: PoseInput, dir: 1 | -1, scal
   const p = base();
   ANIMS[input.state]?.(p, input.t, input);
   if (input.fuse > 0 && input.state !== 'ohno') {
-    p.overhead = { ...BOMB, scale: 0.55, rot: 8 * s(input.t * 0.6) };
+    p.overhead = { ...BOMB, scale: 0.8, rot: 8 * s(input.t * 0.6) };
   }
 
-  // Idle life: blink every few seconds, tail and ears never fully still.
+  // Idle life: blink every few seconds; tail, ear and beanie never fully still.
   const time = input.t + input.seed * 37;
   if (p.face !== 'happy' && p.face !== 'pain') {
     const cyc = time % 150;
     if (cyc < 4) p.eyes = 0.1;
   }
-  p.rot.tail = (p.rot.tail ?? 0) + 6 * s(time * 0.07);
-  p.rot.earNear = (p.rot.earNear ?? 0) + 3 * s(time * 0.05);
+  // The tail chain carries each motion on to the next bone a little later, so it waves.
+  const tw = time * 0.07;
+  const tail = p.rot.tail ?? 0;
+  p.rot.tail = tail + 5 * s(tw);
+  p.rot.tailMid = (p.rot.tailMid ?? 0) + 0.6 * tail + 7 * s(tw - 0.9);
+  p.rot.tailTip = (p.rot.tailTip ?? 0) + 0.5 * tail + 9 * s(tw - 1.8);
   p.rot.earFar = (p.rot.earFar ?? 0) - 3 * s(time * 0.05 + 1);
+  // The crown of the beanie trails the head a beat behind.
+  p.rot.beanieCrown = (p.rot.beanieCrown ?? 0) - 0.7 * (p.rot.head ?? 0) + 1.5 * s(time * 0.09);
 
   for (const name of ALL_BONES) {
     const b = rig.bone(name);
-    b.node.rotation = (((p.rot[name] ?? 0) + (ARM_BEND[name] ?? 0)) * Math.PI) / 180;
+    b.node.rotation = b.restRot + (((p.rot[name] ?? 0) + (ARM_BEND[name] ?? 0)) * Math.PI) / 180;
     const o = p.off[name];
     b.node.position.set(b.restX + (o ? o[0] : 0), b.restY + (o ? o[1] : 0));
   }
   rig.bone('armUpperFar').node.visible = !p.twoHanded;
+  rig.updateSkins();
   const k = (scale * C.BODY_H) / RIG_HEIGHT;
   rig.root.scale.set(k * dir * p.squash[0], k * p.squash[1]);
   rig.root.rotation = ((p.lean * dir) * Math.PI) / 180;
   rig.root.alpha = p.alpha;
   rig.root.tint = p.tint;
 
+  // Side view: one eye; the smile and nose are part of the head art.
   rig.setFrame('eyeNear', `face/${p.face}-eye`);
-  rig.setFrame('eyeFar', `face/${p.face}-eye`);
-  rig.setFrame('mouth', `face/${p.face}-mouth`);
-  for (const e of ['eyeNear', 'eyeFar'] as const) {
-    const b = rig.bone(e);
-    b.node.scale.set(b.restSX, b.restSY * p.eyes);
-  }
+  const eye = rig.bone('eyeNear');
+  eye.node.scale.set(eye.restSX, eye.restSY * p.eyes);
 
   const prop = (at: BoneName, pr: Prop | null, unbend = 0) =>
-    rig.setProp(at, pr?.frame ?? null, pr?.grip, (pr?.rot ?? 0) - unbend, pr?.scale ?? 1);
+    rig.setProp(at, pr?.frame ?? null, pr?.grip, (pr?.rot ?? 0) - unbend, pr?.scale ?? 1, pr?.front ?? false);
   prop('handNear', p.hand, ARM_BEND.armLowerNear);
   prop('handFar', p.handFar, ARM_BEND.armLowerFar);
   prop('chest', p.chest);

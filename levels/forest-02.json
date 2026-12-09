@@ -22,5 +22,14 @@
     { "type": "entrance", "x": 200, "y": 380 },
     { "type": "exit", "x": 1700, "y": 392, "w": 24, "h": 28 }
   ],
-  "camera": { "x": 0, "y": 120 }
+  "camera": { "x": 0, "y": 190 },
+  "decor": [
+    { "name": "fern", "x": 110, "y": 440, "h": 30 },
+    { "name": "mushrooms", "x": 420, "y": 440, "h": 13, "front": true },
+    { "name": "log", "x": 600, "y": 440, "h": 24 },
+    { "name": "crystal", "x": 848, "y": 286, "h": 20 },
+    { "name": "lantern", "x": 1100, "y": 440, "h": 40 },
+    { "name": "fern", "x": 1460, "y": 420, "h": 24, "flip": true },
+    { "name": "mushrooms", "x": 1880, "y": 420, "h": 12 }
+  ]
 }

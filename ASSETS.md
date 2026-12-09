@@ -8,22 +8,33 @@ as in the **File** line, and tick them off.
 
 | # | Asset | State |
 | --- | --- | --- |
-| 1 | Critter parts | ✅ received 2000×1125; packed into `public/assets/critter/critter.png`. Head redo wanted: R1 |
-| 2 | Critter faces | ✅ received; works, but faked: one eye per expression is used twice. Redo wanted: R2 |
-| 3 | Critter props | ✅ received; umbrella and STOP badge were cropped by hand. Redo wanted: R3 |
+| 1 | Critter parts | ✅ replaced by the side-profile sheet delivered as R4 (2000², limbs split at elbows and knees, goggles separate); the near thigh is cut out of the torso by the pipeline |
+| 2 | Critter faces | ✅ replaced by R2; the side view uses one eye (with brow) per expression; the smile is part of the head |
+| 3 | Critter props | ✅ received; replaced by the spaced-out R3 sheet |
 | 4 | Forest rock | ✅ received 2000², seams blended by pipeline. Optional redo: R5 |
 | 5 | Forest soil | ✅ received 2000², seams blended by pipeline |
 | 6 | Grass lip strip | ✅ received 2000×500 |
 | 7 | Hanging roots strip | ✅ received 2000×500 |
 | 8 | Forest backdrop far | ✅ received 2000×1125; blended seamless, parallax layer |
 | 9 | Forest backdrop mid | ✅ received 2000×1125 with transparency; parallax layer |
-| 10–17 | | waiting |
-| 18 | Forest steel | waiting (new; the game uses a placeholder) |
+| 10 | Entrance | ✅ received as one 2000×1125 sheet (closed and open side by side); chains are tiled up to the level top in-game |
+| 11 | Exit portal | ✅ received as one 2000×1125 sheet (arch and vortex); the vortex spins behind the arch, masked to its opening |
+| 12 | Builder plank tile | ✅ received 1024×256; tiles the builder's planks in the terrain shader |
+| 13 | Forest trap | ✅ received as one 2000×1125 sheet; opens when a critter is near, snaps, chews, resets |
+| 14 | Forest props | ✅ received as one 2000×1125 sheet; placed per level as `decor` (scenery only) |
+| 15 | Effects sprites | ✅ received 2000×1125; particles are split into separate sprites, explosion and splash play as animations |
+| 16 | Skill card portraits | ✅ received as one 2000×1000 sheet; shown in the skill cards |
+| 17 | HUD kit | ✅ received as one 2000×1125 sheet; top bar, 9-slice bottom bar, cards, brass buttons, icons |
+| 18 | Forest steel | ✅ received 1024², seams blended by pipeline |
+| 19 | Splat | ⏳ requested |
+| 20 | Burning | ⏳ requested |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.
 Lower resolutions than the specs below are fine for now; the pipeline accepts any size.
 
 ## Redo list
+
+R1–R4 were delivered; R1 (front-facing head) is kept for menus, R2 and R4 are in the game. R6 (beanie and goggles) is in the game; its separate cuff and strap-back pieces are unused (the cuff is cut from the whole beanie, so they match, and the goggles' own strap covers the side in view).
 
 These work in the game today, but each needed a workaround or falls short of its brief. Same rules as
 below. Highest value first.
@@ -71,15 +82,55 @@ neighbours were cut into them and had to be cleaned out.
 **≥ 60 px of empty transparency around every prop** and nothing overlapping. The open umbrella needs
 the most room: put it in its own corner.
 
-### R4. Critter parts at full size (optional)
+### R4. Forearms with elbow joints (optional)
 
-**File:** `critter-parts.png`, at least 2048×2048 (delivered: 2000×1125).
+**File:** `critter-forearms.png`, any size where the critter would be about 1200 px tall (as in #1),
+transparent.
 
-Only if it comes cheap: the same parts at higher resolution, ≥ 40 px apart. Also note: the delivered
-"forearm" pieces (7, 9) are whole arms, shoulder to paw, so the game uses them as rigid one-piece arms
-and ignores the upper-arm pieces (6, 8). That works; for bendable elbows a redo would need 7 and 9 drawn
-as **elbow to fingertips only**. The game currently shows
-the critter small, so this matters mainly for close zoom and 4K.
+**Why:** the delivered "forearm" pieces (7, 9 in #1) are whole arms, shoulder to paw with the elbow
+drawn in, so the game uses each as one rigid arm and ignores the upper-arm pieces (6, 8). Arms can
+swing at the shoulder but not bend. That's fine at game size; this is only for nicer swings.
+
+**Content:** the near and far forearm, each **from the elbow to the fingertips only**, matching the
+delivered upper arms (6, 8) in fur, scale and shading. Rounded elbow end so it can rotate under the
+upper arm. ≥ 40 px apart.
+
+Resolution of the parts is **not** an issue: the critter is ~1190 px tall in the delivered sheet and
+is never drawn larger than ~400 px (4K, max zoom). If a large critter is ever needed (menus), send the
+parts split over several images rather than one huge sheet.
+
+### R6. Beanie and goggles made for the rig (replaces the beanie and goggles of R4)
+
+**File:** `critter-headwear.png`, 2000×2000, transparent, plus `critter-headwear-worn.png` (any size).
+
+**What was wrong:** the R4 beanie and goggles were drawn as loose objects lying at their own angle, not
+as something worn. The beanie shows its dark inside, so the game had to guess where to cut it, and the
+goggles are seen from above, so on the head they look stuck on.
+
+**Look:** the same knitted ochre beanie with a pom-pom and the same brass-and-leather goggles, same
+painterly style as R4. Seen **exactly from the side, facing right**, as if worn by the R4 head, at the
+scale of the R4 head (the beanie about 500 px wide).
+
+**Pieces on `critter-headwear.png`**, each separate with ≥ 60 px of clear space around it:
+
+1. **Cuff:** only the folded-up band, seen from the side as it sits on a head: a thick curved band,
+   higher at the back, sloping down to the forehead at the front. The bottom edge curves like the
+   skull under it. **No inside of the hat** anywhere: the head fills the hole, so the band's bottom is
+   just its knitted edge.
+2. **Crown with pom-pom:** the knitted top that sticks up out of the cuff, slouching slightly
+   backwards, the pom-pom at the back. Its bottom continues as plain knit **about 60 px below the
+   line where the cuff would cover it**, cut off straight. That strip hides behind the cuff and lets
+   the crown sway without a gap.
+3. **Goggles front:** side view of the goggles pushed up onto a hat: the near lens and its brass rim
+   facing right and a little forward, tipped forward as if resting on the cuff's front slope, the
+   strap leaving it backwards. The far lens, if visible at all, only as a sliver behind.
+4. **Goggles strap, back half:** the rest of the leather strap as it runs back along the cuff and
+   round the back of the head, separate, so the game can put it behind the head.
+5. **Rear ear (optional):** the R4 head's back ear, whole, as its own piece.
+
+**`critter-headwear-worn.png`:** the R4 head wearing the pieces, cuff low across the forehead just
+above the brow and covering the top ear, rear ear tip peeking out behind the cuff, goggles on the
+cuff's front slope. Only used to place the pieces; the head can be repainted roughly.
 
 ### R5. Forest rock at full size (optional)
 
@@ -325,6 +376,58 @@ little moss and rust at the seams, in keeping with the brass-and-leather explore
 at a glance as **"can't dig this"**, clearly different from rock (#4): darker, cooler, man-made
 straight edges. Even lighting, no vignette, no edges. The plates should tile at a size where 3–4 plates
 fit across the image.
+
+## Rules for death sequences (#19, #20)
+
+- **Same critter as R4:** side profile facing right, same proportions, outfit and palette, drawn at the
+  same scale as `critter-parts.png` (boots to beanie top about 1890 px), or exactly half that.
+- **Cartoon, not gory:** no blood, injuries or bones. Squashed, sooty, dazed and comic, like a slapstick fall.
+- **One sheet per sequence, regular grid:** every frame in its own cell of the same size (for example
+  1000×1000), 4 cells per row, in play order. In each cell, the **ground is the cell's bottom edge** and
+  the critter's centre is the **cell's horizontal centre**, so the frames line up when played. Nothing
+  crosses into a neighbouring cell.
+- Particles and overlays go on the same sheet after the frames, each separate with ≥ 40 px clear space.
+
+## 19. Splat
+
+**File:** `critter-splat.png`, transparent, as in the rules above.
+
+**When:** a critter lands after falling too far. Today the game just squashes the rigged critter flat,
+which reads as a stretched sprite, not a fall.
+
+**Frames (6):**
+
+1. **Impact:** the critter hitting the ground, body squashed down and spread wide, limbs splayed,
+   eyes squeezed shut, beanie popping up off the head.
+2. **Pancake:** lying flat on its front, a flattened critter-shaped "pancake", the beanie landed on top.
+3. **Dazed:** still flat, swirly dizzy eyes, a little wobble in the shape.
+4. **Dazed, second wobble:** as 3, slightly different, so 3 and 4 can alternate.
+5. **Poof:** a soft dust cloud covering the critter, the beanie still visible on top.
+6. **Gone:** the cloud thinning out, only the beanie left on the ground (it fades in-game).
+
+**Overlays:** dizzy stars ×3 (small, different shapes), an impact dust ring seen from the side
+(flat and wide, about as wide as the pancake).
+
+## 20. Burning
+
+**File:** `critter-burn.png`, transparent, as in the rules above.
+
+**When:** a critter touches fire or lava. Today the game only tints the critter orange, which looks
+like a colour filter, not fire.
+
+**Content:**
+
+- **Flames, looping ×6 frames:** cartoon fire with **no critter in it**, sized to cover a standing
+  critter from the boots to just above the beanie, densest at the back and top, with gaps so the critter
+  shows through. It is laid over the animated critter, which keeps running in panic underneath, so frame
+  6 must loop back into frame 1.
+- **Sooty critter ×4 frames:** what is left when the fire goes out:
+  1. Standing, covered in soot, fur frizzed out, beanie smoking, eyes blinking white in a black face.
+  2. Coughing a puff of smoke.
+  3. Crumbling into a pile of ash from the top down.
+  4. A small ash pile with the singed beanie on top, a last wisp of smoke.
+- **Particles:** embers ×3 (glowing orange specks of different sizes), smoke wisps ×3 (grey, curling
+  upwards), soot flakes ×2.
 
 ---
 
