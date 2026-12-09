@@ -189,3 +189,33 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .menu-panel { animation-name: pop-plain; }
 @keyframes pop-plain { from { opacity: 0; transform: scale(0.94); } }
 @media (prefers-reduced-motion: reduce) { .results.show, .menu-panel { animation: none; } }
+
+/* ---- Touch and small screens --------------------------------------------------------------- */
+html { -webkit-tap-highlight-color: transparent; }
+#hud { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#hud button { touch-action: manipulation; }
+
+/* Short landscape screens (phones): a bigger top bar so its text is readable, bigger cards to tap. */
+@media (max-height: 520px) {
+  .hud-top { width: min(96vw, 640px); top: max(4px, env(safe-area-inset-top)); }
+}
+@media (pointer: coarse) {
+  .hud-bottom { --h: min(20vh, 13.5vw); bottom: max(4px, env(safe-area-inset-bottom)); }
+}
+
+/* Portrait phones: levels are wide, so ask for landscape. */
+.rotate {
+  position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1em; padding: 2em; text-align: center; color: var(--cream); font-size: 1.2em;
+  background: radial-gradient(ellipse at center, #2c4a33, #0d1512 75%);
+}
+.rotate p { margin: 0; max-width: 14em; }
+.rotate-icon {
+  width: 3.2em; height: 5.2em; border: 0.25em solid var(--brass); border-radius: 0.6em;
+  animation: turn 2.4s ease-in-out infinite;
+}
+@keyframes turn { 0%, 30% { transform: rotate(0deg); } 55%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { .rotate-icon { animation: none; transform: rotate(-90deg); } }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 900px) {
+  .rotate { display: flex; }
+}
