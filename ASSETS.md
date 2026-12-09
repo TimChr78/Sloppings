@@ -34,7 +34,7 @@ Lower resolutions than the specs below are fine for now; the pipeline accepts an
 
 ## Redo list
 
-R1–R4 were delivered; R1 (front-facing head) is kept for menus, R2 and R4 are in the game. R6 (beanie and goggles) is in the game; its separate cuff and strap-back pieces are unused (the cuff is cut from the whole beanie, so they match, and the goggles' own strap covers the side in view).
+R1–R4 were delivered; R1 (front-facing head) is kept for menus, R2 and R4 are in the game. R6 (beanie and goggles) is in the game until R7 replaces it; its separate cuff and strap-back pieces are unused (the cuff is cut from the whole beanie, so they match, and the goggles' own strap covers the side in view).
 
 These work in the game today, but each needed a workaround or falls short of its brief. Same rules as
 below. Highest value first.
@@ -132,7 +132,29 @@ scale of the R4 head (the beanie about 500 px wide).
 above the brow and covering the top ear, rear ear tip peeking out behind the cuff, goggles on the
 cuff's front slope. Only used to place the pieces; the head can be repainted roughly.
 
-### R5. Forest rock at full size (optional)
+### R7. Head with beanie and goggles as one piece (replaces R4's head and R6)
+
+**File:** `critter-head-hat.png`, 2000×2000, transparent.
+
+**Why:** a head, cuff, crown, goggles and strap put together from separate pieces never quite sit
+right. One painting of the head wearing them does, and the rig turns it as one piece.
+
+**Content:** the R4 head, **at the same size and in the same spot as on `critter-parts.png`** (so the
+neck still fits the torso), wearing the knitted ochre beanie with the pom-pom and the brass goggles,
+painted as one picture:
+
+- **Side profile facing right**, as in the in-game reference (`art/reference/critter-side.png`).
+- **Beanie:** worn low, the cuff across the forehead just above the brow, covering the top ear;
+  the crown slouches slightly back with the pom-pom at the back.
+- **Goggles:** pushed up and resting on the cuff's front slope, the strap running back around
+  the cuff and disappearing behind the head.
+- **Rear ear:** only its rounded top peeking out behind the cuff.
+- **Eye area left as plain fur:** no eye, eyelids or brow. The game draws the eye (with its brow)
+  from R2 for each expression, so it must not be painted in. Nose, muzzle and the smile stay
+  painted, as on R4.
+- Nothing below the jaw: the neck fur ends where R4's head ends.
+
+
 
 **File:** `forest-rock.png`, 2048×2048 or larger (delivered: 2000×2000). It is fine as is; a larger
 version reduces visible repeats on 4K screens.
