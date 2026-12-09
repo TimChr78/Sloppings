@@ -19,6 +19,11 @@ function loadFxAtlas(): Promise<Atlas> {
 
 /** Critter height on screen at default zoom, in CSS px, on a 1080 px tall viewport. */
 const CRITTER_PX_AT_1080 = 80;
+/** On touch screens the critter is never smaller than this (CSS px) at default zoom, so it can be tapped. */
+const CRITTER_PX_TOUCH_MIN = 40;
+/** A tap picks a critter within this many CSS px of its body. */
+const TOUCH_SLOP_PX = 20;
+const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const MIN_ZOOM_FACTOR = 0.5;
 const MAX_ZOOM_FACTOR = 2.5;
 const MAX_STEPS_PER_FRAME = 16;
@@ -208,7 +213,24 @@ export class GameView {
   // ---- camera & input ----------------------------------------------------------
 
   private defaultZoom(): number {
-    return ((this.app.screen.height / 1080) * CRITTER_PX_AT_1080) / BODY_H;
+    const px = (this.app.screen.height / 1080) * CRITTER_PX_AT_1080;
+    return (COARSE ? Math.max(px, CRITTER_PX_TOUCH_MIN) : px) / BODY_H;
+  }
+
+  /** Zooms by `factor` keeping the level point under (clientX, clientY) where it is. */
+  private zoomAt(clientX: number, clientY: number, factor: number): void {
+    const before = this.toLevel(clientX, clientY);
+    this.zoom *= factor;
+    this.clampCamera();
+    const after = this.toLevel(clientX, clientY);
+    this.camX += before.x - after.x;
+    this.camY += before.y - after.y;
+    this.clampCamera();
+  }
+
+  private pickAt(clientX: number, clientY: number, touch: boolean): Critter | null {
+    const p = this.toLevel(clientX, clientY);
+    return this.world.pick(p.x, p.y, this.selected, touch ? Math.max(6, TOUCH_SLOP_PX / this.zoom) : 6);
   }
 
   private clampCamera(): void {
@@ -237,48 +259,79 @@ export class GameView {
     return { x: this.camX + (clientX - r.left) / this.zoom, y: this.camY + (clientY - r.top) / this.zoom };
   }
 
+  /**
+   * One pointer: a tap assigns the selected skill, a drag scrolls. Two (touch): pinch zooms
+   * around the point between the fingers and moving them pans; the gesture never counts as a tap.
+   */
   private bindInput(canvas: HTMLCanvasElement): void {
+    const pointers = new Map<number, { x: number; y: number }>();
     let drag: { x: number; y: number; camX: number; camY: number; moved: boolean; button: number } | null = null;
+    let pinch: { dist: number; midX: number; midY: number } | null = null;
+    const twoFingers = () => {
+      const [a, b] = [...pointers.values()];
+      return { dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2 };
+    };
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
-      drag = { x: e.clientX, y: e.clientY, camX: this.camX, camY: this.camY, moved: false, button: e.button };
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        pinch = twoFingers();
+        if (drag) drag.moved = true; // a second finger turns the touch into a gesture, not a tap
+      } else if (pointers.size === 1) {
+        drag = { x: e.clientX, y: e.clientY, camX: this.camX, camY: this.camY, moved: false, button: e.button };
+      }
+      if (e.pointerType === 'touch' && this.world && pointers.size === 1) this.hovered = this.pickAt(e.clientX, e.clientY, true);
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (drag) {
+      const p = pointers.get(e.pointerId);
+      if (p) (p.x = e.clientX), (p.y = e.clientY);
+      if (pinch && pointers.size >= 2) {
+        const now = twoFingers();
+        this.zoomAt(now.midX, now.midY, now.dist / pinch.dist);
+        this.camX -= (now.midX - pinch.midX) / this.zoom;
+        this.camY -= (now.midY - pinch.midY) / this.zoom;
+        this.clampCamera();
+        pinch = now;
+        return;
+      }
+      if (drag && p) {
         const dx = e.clientX - drag.x;
         const dy = e.clientY - drag.y;
-        if (!drag.moved && Math.hypot(dx, dy) > 6) drag.moved = true;
+        if (!drag.moved && Math.hypot(dx, dy) > (e.pointerType === 'touch' ? 10 : 6)) drag.moved = true;
         if (drag.moved) {
           this.camX = drag.camX - dx / this.zoom;
           this.camY = drag.camY - dy / this.zoom;
           this.clampCamera();
         }
       }
-      if (this.world) {
-        const p = this.toLevel(e.clientX, e.clientY);
-        this.hovered = this.world.pick(p.x, p.y, this.selected);
-      }
+      if (this.world && e.pointerType !== 'touch') this.hovered = this.pickAt(e.clientX, e.clientY, false);
     });
-    canvas.addEventListener('pointerup', (e) => {
+    const release = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = null;
+      if (e.pointerType === 'touch') this.hovered = null;
+      if (pointers.size > 0) {
+        // Lifting one finger of a pinch: the other carries on as a drag from here.
+        const [rest] = [...pointers.values()];
+        if (drag) Object.assign(drag, { x: rest.x, y: rest.y, camX: this.camX, camY: this.camY });
+        return false;
+      }
       const d = drag;
       drag = null;
-      if (!d || d.moved || d.button !== 0 || !this.world) return;
-      const p = this.toLevel(e.clientX, e.clientY);
-      const c = this.world.pick(p.x, p.y, this.selected);
+      return !!d && !d.moved && d.button === 0;
+    };
+    canvas.addEventListener('pointerup', (e) => {
+      if (!release(e) || !this.world) return;
+      const c = this.pickAt(e.clientX, e.clientY, e.pointerType === 'touch');
       if (c) this.command({ type: 'assign', critter: c.id, skill: this.selected });
     });
+    canvas.addEventListener('pointercancel', (e) => void release(e));
     canvas.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
-        const before = this.toLevel(e.clientX, e.clientY);
-        this.zoom *= Math.exp(-e.deltaY * 0.0015);
-        this.clampCamera();
-        const after = this.toLevel(e.clientX, e.clientY);
-        this.camX += before.x - after.x;
-        this.camY += before.y - after.y;
-        this.clampCamera();
+        this.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
       },
       { passive: false },
     );

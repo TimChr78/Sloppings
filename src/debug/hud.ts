@@ -111,8 +111,12 @@ export class Hud {
     this.menu = el('div', 'menu');
     this.menu.setAttribute('role', 'dialog');
     this.menu.setAttribute('aria-label', 'Choose a level');
+    const rotate = el('div', 'rotate');
+    rotate.innerHTML = '<div class="rotate-icon" aria-hidden="true"></div><p>Turn your phone sideways to play</p>';
     root.append(this.top, bottom, this.banner, this.results, this.menu);
     if (DEV_TOOLS) root.append(debug);
+    root.append(rotate);
+    this.watchOrientation();
     // Let the camera scroll the level clear of the bottom bar.
     new ResizeObserver(() => this.view.setBottomInset(window.innerHeight - bottom.getBoundingClientRect().top)).observe(bottom);
     this.picker = picker;
@@ -151,6 +155,22 @@ export class Hud {
     this.results.classList.toggle('show', !!r && !menuOpen);
     this.banner.classList.toggle('show', !r && v.paused && !menuOpen);
     if (!r && v.paused) this.banner.innerHTML = '<h2>Paused</h2><p class="hint">Space to resume · Esc for levels</p>';
+  }
+
+  /**
+   * Levels are wide, so phones play in landscape. In portrait the CSS shows a "turn your phone"
+   * overlay; the game pauses under it and resumes as it was when the phone turns back.
+   */
+  private watchOrientation(): void {
+    const portrait = matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 900px)');
+    let pausedBefore = false;
+    const apply = (on: boolean) => {
+      if (on) (pausedBefore = this.view.paused), (this.view.paused = true);
+      else this.view.paused = pausedBefore;
+      this.update();
+    };
+    if (portrait.matches) apply(true);
+    portrait.addEventListener('change', (e) => apply(e.matches));
   }
 
   // ---- results and level select ---------------------------------------------

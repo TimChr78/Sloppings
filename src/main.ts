@@ -6,6 +6,8 @@ import { Progress } from './sim/progress';
 async function bootGame(): Promise<void> {
   const [{ GameView }, { Hud, DEV_TOOLS }] = await Promise.all([import('./debug/game-view'), import('./debug/hud')]);
   const view = await GameView.create(document.getElementById('game')!);
+  // iOS Safari zooms the page on pinch even over the canvas; the game handles pinch itself.
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
 
   function start(level: LevelDef, replay?: Replay): Promise<void> {
     const url = new URL(location.href);
