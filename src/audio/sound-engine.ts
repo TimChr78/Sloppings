@@ -1,6 +1,6 @@
 import type { SimEvent } from '../sim/critter';
 
-export type UiSound = 'click' | 'skill' | 'pause' | 'resume' | 'speed' | 'nuke-arm' | 'nuke-go' | 'win' | 'lose';
+export type UiSound = 'click' | 'skill' | 'pause' | 'resume' | 'speed' | 'rewind' | 'nuke-arm' | 'nuke-go' | 'win' | 'lose';
 
 const STORAGE_KEY = 'critter-explorer:muted';
 
@@ -134,6 +134,12 @@ export class SoundEngine {
         break;
       case 'speed':
         this.tone(ctx, out, 'triangle', 680 * jitter(0.04), 520, t, 0.04, 0.11);
+        break;
+      case 'rewind':
+        // Crisp reverse-winding brass chime (two quick descending-then-bright notes).
+        this.tone(ctx, out, 'triangle', 740, 520, t, 0.065, 0.13);
+        this.tone(ctx, out, 'triangle', 560, 390, t + 0.05, 0.08, 0.13);
+        this.tone(ctx, out, 'sine', 980, 780, t + 0.02, 0.05, 0.05);
         break;
       case 'nuke-arm':
         this.tone(ctx, out, 'triangle', 740, 700, t, 0.05, 0.15);

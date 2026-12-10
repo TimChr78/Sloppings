@@ -1,8 +1,9 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import { SoundEngine } from '../audio/sound-engine';
-import { BODY_H, BODY_HALF_W, TICK_MS } from '../sim/constants';
+import { BODY_H, BODY_HALF_W, TICK_MS, TICK_RATE } from '../sim/constants';
 import type { Critter, SimEvent } from '../sim/critter';
 import type { Command, CommandInput, LevelDef, Replay, Skill } from '../sim/level';
+import { replayToTick } from '../sim/replay';
 import { World } from '../sim/world';
 import { Atlas } from '../render/atlas';
 import { Backdrop } from '../render/backdrop';
@@ -12,7 +13,7 @@ import { Foreground } from '../render/foreground';
 import { Fx } from '../render/fx';
 import { LevelObjectsView } from '../render/level-objects';
 import { TerrainRenderer } from '../render/terrain-renderer';
-import { worldStyle } from '../render/world-styles';
+import { worldStyle, type WorldLook } from '../render/world-styles';
 
 let fxAtlas: Promise<Atlas> | null = null;
 function loadFxAtlas(): Promise<Atlas> {
@@ -56,6 +57,7 @@ export class GameView {
   hovered: Critter | null = null;
   onChange: () => void = () => {};
   onHover: (info: HoverDisplay | null) => void = () => {};
+  onFrame: () => void = () => {};
 
   private readonly layer = new Container();
   private objects: LevelObjectsView | null = null;
@@ -68,6 +70,10 @@ export class GameView {
   private terrainView: TerrainRenderer | null = null;
   private backdrop: Backdrop | null = null;
   private foreground: Foreground | null = null;
+  private currentStyle: WorldLook | null = null;
+  private currentFxAtlas: Atlas | null = null;
+  /** Incremented whenever the terrain mask changes (dig, plank, load, rewind) so the minimap can cache its raster. */
+  terrainVersion = 0;
   private loadToken = 0;
   private acc = 0;
   private renderTime = 0;
@@ -111,21 +117,42 @@ export class GameView {
     const [style, fxAtlas] = await Promise.all([worldStyle(level.world), loadFxAtlas(), loadCritterAtlas()]);
     if (token !== this.loadToken) return; // a newer load started meanwhile
     this.level = level;
+    this.currentStyle = style;
+    this.currentFxAtlas = fxAtlas;
     this.world = new World(level);
     this.playback = replay ? [...replay.commands].sort((a, b) => a.tick - b.tick) : null;
     this.acc = 0;
     this.paused = false;
-    this.layer.removeChildren();
-    for (const r of this.rigs.values()) r.root.destroy({ children: true });
-    this.rigs.clear();
-    this.terrainView?.destroy();
-    this.terrainView = new TerrainRenderer(this.world.terrain, style);
     this.backdrop?.destroy();
     this.backdrop = new Backdrop(style.backdrop);
     this.app.stage.addChildAt(this.backdrop.container, 0);
     this.foreground?.destroy();
     this.foreground = style.foreground ? new Foreground(style.foreground) : null;
     if (this.foreground) this.app.stage.addChild(this.foreground.container);
+    this.mountWorldViews();
+    this.renderTime = 0;
+    this.shakeTrauma = 0;
+    this.resultSounded = null;
+    this.hovered = null;
+    this.onHover(null);
+    this.sound.resetLevel();
+    this.zoom = this.defaultZoom();
+    this.camX = level.camera?.x ?? 0;
+    this.camY = level.camera?.y ?? 0;
+    this.clampCamera();
+    this.onChange();
+  }
+
+  /** Rebuilds terrain, object, FX and rig views around `this.world` (used on load and rewind). */
+  private mountWorldViews(): void {
+    const style = this.currentStyle;
+    const fxAtlas = this.currentFxAtlas;
+    if (!style || !fxAtlas || !this.world) return;
+    this.layer.removeChildren();
+    for (const r of this.rigs.values()) r.root.destroy({ children: true });
+    this.rigs.clear();
+    this.terrainView?.destroy();
+    this.terrainView = new TerrainRenderer(this.world.terrain, style);
     this.objects?.destroy();
     this.objects = new LevelObjectsView(style.objects, this.world, style);
     this.fx?.destroy();
@@ -142,17 +169,45 @@ export class GameView {
       this.fx.container,
       this.crittersGfx,
     );
-    this.renderTime = 0;
+    this.terrainVersion++;
+  }
+
+  /**
+   * Instantly rewinds the level by `seconds` (default 5s) by deterministically replaying
+   * the command log up to `tick - seconds * TICK_RATE`. Keeps camera position intact.
+   */
+  rewind(seconds = 5): boolean {
+    if (!this.world || !this.level || this.playback || this.world.tick === 0) return false;
+    const targetTick = Math.max(0, this.world.tick - Math.round(seconds * TICK_RATE));
+    const wasEnded = !!this.world.result;
+    this.world = replayToTick(this.level, this.world.log, targetTick);
+    this.acc = 0;
     this.shakeTrauma = 0;
     this.resultSounded = null;
     this.hovered = null;
     this.onHover(null);
-    this.sound.resetLevel();
-    this.zoom = this.defaultZoom();
-    this.camX = level.camera?.x ?? 0;
-    this.camY = level.camera?.y ?? 0;
-    this.clampCamera();
+    if (wasEnded) this.paused = false;
+    this.mountWorldViews();
     this.onChange();
+    return true;
+  }
+
+  /** Visible level rectangle in sim pixels (for the minimap viewport frame). */
+  getCameraRect(): { x: number; y: number; w: number; h: number } {
+    return {
+      x: this.camX,
+      y: this.camY,
+      w: this.app.screen.width / this.zoom,
+      h: this.visibleH() / this.zoom,
+    };
+  }
+
+  /** Centres the camera on a sim-pixel point (used when clicking/dragging the minimap). */
+  centerCameraOn(worldX: number, worldY: number): void {
+    if (!this.level) return;
+    this.camX = worldX - this.app.screen.width / this.zoom / 2;
+    this.camY = worldY - this.visibleH() / this.zoom / 2;
+    this.clampCamera();
   }
 
   /** The HUD reports how much of the screen bottom its bar covers. */
@@ -229,6 +284,7 @@ export class GameView {
       this.resultSounded = w;
       this.sound.playUi(w.result.won ? 'win' : 'lose');
     }
+    if (w.terrain.dirty) this.terrainVersion++;
     this.terrainView?.sync();
     const alpha = this.paused || w.result ? 1 : Math.min(1, this.acc / TICK_MS);
     // Effects run on game time, so they freeze with pause and speed up with fast-forward; they
@@ -265,6 +321,7 @@ export class GameView {
     };
     this.backdrop?.update(cam, fxDt);
     this.foreground?.update(cam, fxDt);
+    this.onFrame();
   }
 
   private feedPlayback(): void {
