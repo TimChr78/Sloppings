@@ -134,7 +134,7 @@ export class EditorView {
   private restack(): void {
     this.world.removeChildren();
     if (this.objects && this.terrainView) {
-      this.world.addChild(this.objects.back, this.terrainView.container, this.objects.front, this.objects.hazards, this.objects.decorFront);
+      this.world.addChild(this.objects.back, this.terrainView.container, this.objects.front, this.objects.hazards, this.objects.decorFront, this.objects.lights);
     }
   }
 
@@ -174,6 +174,7 @@ export class EditorView {
     this.labels.position.set(-this.camX * z, -this.camY * z);
     const { width: sw, height: sh } = this.app.screen;
     this.backdrop.update({ x: this.camX, y: this.camY, zoom: z, maxY: Math.max(0, level.height - sh / z), screenW: sw, screenH: sh });
+    this.terrainView?.setTime(this.time);
     if (this.fakeWorld) this.objects?.update(this.fakeWorld, dt);
 
     const g = this.overlay.clear();

@@ -31,6 +31,11 @@ as in the **File** line, and tick them off.
 | 21 | Drowning | ✅ received (unrequested); the water column, drops, bubbles and ripples are used, the critter frames are off-model |
 | 22 | Forest water | ✅ received 2000×500 (opaque body, art repeats every 1000 px); one period is cut and its wrap cross-faded by the pipeline, the body made 85 % opaque in game |
 | 23 | Forest fire | ✅ received 2000×1125; 4 flame frames (aligned, looping) and the coal bed. One 1000 px period cut per strip with a cross-faded wrap; patch ends fade out in game |
+| 24 | Mouth-blank head & side mouths | ✅ received (`critter-head-hat-blank.png` 2000² + `critter-mouths-side.png` 2000×1125); feathered & aligned onto `head-hat`, swapped per expression |
+| 25 | Digger shovel prop | ✅ received (`critter-prop-shovel.png` 1500×2000); scaled to 480 px height in the critter atlas and wired to Digger's vertical shovel-dig animation |
+| 26 | Critter hand variants | ✅ received (`critter-hands.png` 1500×1000); scaled & rotated onto the near/far wrist joints for fists (Basher & tool grips) and open halt palms (Blocker, Shrug, Hoist) |
+| 27 | Permanent skill gear (Climber & Floater) | ✅ received (`critter-skill-gear.png` 1500×1000); aligned onto `torso` so Climbers wear the coiled rope/chalk bag and Floaters carry the strapped umbrella until deployed |
+| 28 | Front-facing Blocker (optional) | ✅ received (`critter-blocker-front.png` 2000×1000, 3 frames); boot-midpoint aligned to match rig height, counter-flipped so the chest STOP badge always reads cleanly |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.
 Lower resolutions than the specs below are fine for now; the pipeline accepts any size.
@@ -490,6 +495,94 @@ usually 40–200 sim px wide and 20–40 high, standing on the ground.
    ash, **seamless left to right**, flat bottom edge, about 80 px tall with clear space above.
 
 Painted to match the flames on the burning sheet (#20) in colour and brush style.
+
+---
+
+## 24. Mouth-blank head & side-profile mouths (R8 — highest priority)
+
+**Files:**
+- `critter-head-hat-blank.png` — **2000×2000**, 8-bit RGBA, transparent.
+- `critter-mouths-side.png` — **2000×1000** (or 2048×1024), 8-bit RGBA, transparent.
+
+**Why:** On the current `critter-head-hat.png` (R7), the gentle smile is painted directly onto the muzzle, and the game only swaps the eye. As a result, the critter smiles serenely while burning, drowning, falling, pancaked (`splat`), or clutching a sizzling bomb (`ohno`), and looks cheerful during intense `bash`/`mine`/`dig` poses.
+
+**Style & consistency:** Exact match to the delivered `art/source/critter-head-hat.png`: painterly 2D with soft fur brushwork, subtle warm-brown outlines, top-left key light, tan/cream fur `#E8C9A0` / `#C99A6B` / cream muzzle `#F4E4C8`, ochre beanie `#E0A03A`, brass goggles `#C9A04A`.
+
+### Part A — `critter-head-hat-blank.png` (2000×2000)
+- **Identical framing, silhouette, scale, beanie, goggles, ear, nose, cheek fur, and neck cut** to the current `art/source/critter-head-hat.png` (the painted head spans roughly `x: 377..1642, y: 122..1794` on the 2000×2000 canvas, facing **right** in side profile).
+- **Both the eye area AND the mouth area left as plain uninterrupted cream muzzle fur:**
+  - Keep the brown nose, muzzle bridge, subtle cheek freckles, chin contour, and lower jaw silhouette intact.
+  - Remove the smile line and corner dimple completely so any mouth sprite can sit cleanly on top without a ghost smile peeking out behind it.
+
+### Part B — `critter-mouths-side.png` (2000×1000)
+- **6 separate side-profile mouths**, drawn at the **exact same scale** as `critter-head-hat-blank.png` (so each mouth is roughly **220–340 px wide** on the 2000-wide sheet, matching the muzzle of the 1265×1672 head).
+- Laid out in a **3×2 grid** (3 columns × 2 rows) with **≥ 80 px of empty transparency** around every piece, facing **right** (mouth corner on the left, lips reaching toward the right muzzle profile):
+  1. **Neutral** (row 1, col 1): gentle closed smile line (same warmth as the original R7 smile).
+  2. **Happy** (row 1, col 2): cheerful open grin with upper lip curve, small warm pink tongue and dark mouth interior (used for `float` and `exiting`).
+  3. **Determined** (row 1, col 3): tight set frown / gritted effort line, slightly downturned at the corner (used for `climb`, `block`, `build`, `bash`, `mine`, `dig`).
+  4. **Surprised** (row 2, col 1): small open rounded `"o"` mouth (used for `shrug`, early `fall`, umbrella pop).
+  5. **Scared** (row 2, col 2): wide open panicked yell / gasp with wavy lower lip and dark interior (used for `fall`, `ohno`, `drown`, urgent bomb countdown).
+  6. **Pain** (row 2, col 3): tight grimacing / clenched teeth or wincing squiggle (used for `splat` and `burn`).
+- **Important:** Paint **only the mouth line / lips / interior** on clean alpha (no fur patch behind it, no nose, no eyes). Use the same dark warm-brown line colour as the head's outlines so it blends seamlessly onto the cream muzzle fur.
+
+---
+
+## 25. Digger shovel prop
+
+**File:** `critter-prop-shovel.png` — **1024×1024** (or 512×1024), 8-bit RGBA, transparent.
+
+**Why:** The Digger skill card portrait (`art/source/skill-portraits.png`, bottom-right) shows the critter digging with an explorer's **shovel**, whereas in-game both Miner and Digger currently swing the exact same pickaxe (`props/pickaxe`). Giving the Digger a shovel makes the two digging skills immediately readable at a glance.
+
+**Content & alignment:**
+- **Orientation:** Straight **upright / vertical** (pointed metal spade blade at the **bottom**, wooden shaft running vertically up the centre, D-shaped wooden/brass grip handle at the **top**), seen from a **side / slight 3/4 view** (same orthographic angle and lighting as `props/pickaxe` and `props/hammer` on `art/source/critter-props.png`).
+- **Scale:** Match `art/source/critter-props.png` proportions — on that sheet the pickaxe is `338×385` px and the hammer is `204×376` px; draw the shovel roughly **180–260 px wide × 420–480 px tall** (or centred filling ~80% of the canvas height; the pipeline scales via `art` metadata).
+- **Details:** Rounded weathered steel spade blade with a slightly dirty/scuffed metallic sheen and small rivets at the socket, warm wood-grain handle (`#6B3E22`–`#9B6438`), brass ferrule ring (`#C9A04A`), sturdy D-handle at the top.
+- **Avoid:** No hands on the handle, no dirt mound or cast shadow, ≥ 40 px clear transparent margin on all sides.
+
+---
+
+## 26. Critter hand variants (fists & open halt palms)
+
+**File:** `critter-hands.png` — **1500×1000** (or 1536×1024), 8-bit RGBA, transparent.
+
+**Why:** The current rig only has one relaxed half-open glove per arm (`parts/hand-near` at `197×202` px and `parts/hand-far` at `161×203` px on `critter-parts.png`). During `bash` (punching rock), `mine`/`dig`/`build` (gripping handles), and `block`/`shrug` (flat open palms), relaxed drooping fingers soften the silhouette.
+
+**Content & layout:**
+- **4 separate gloved hands** on a **2×2 grid** with **≥ 80 px of empty transparency** around each piece, matching the **exact leather glove style, brown palette (`#6B3E22` leather + lighter knuckle pad + dark cuff trim), outline weight, and ~200 px scale** of `parts/hand-near` and `parts/hand-far` on `art/source/critter-parts.png`:
+  1. **Near clenched fist** (row 1, col 1): leather glove tightly curled into a sturdy fist with thumb wrapped across the front, **wrist cuff opening at top-left**, knuckles facing forward/right (matches `hand-near`'s lighter near-side lighting). Used for Basher punches and gripping tool handles.
+  2. **Far clenched fist** (row 1, col 2): matching clenched fist for the far arm, slightly darker/cooler in shade (matching `hand-far`).
+  3. **Near open halt palm** (row 2, col 1): fingers extended together and splayed slightly upward/forward in a clear `"STOP!"` / shrug palm gesture, wrist cuff at the bottom-left (near-side lighting).
+  4. **Far open halt palm** (row 2, col 2): matching open halt palm for the far arm, slightly darker in shade.
+- **Overlap rule:** Include the full rounded leather wrist cuff on every hand (extending ~25 px past the wrist joint) so rotating the hand at the wrist never opens a gap against `arm-lower-near` / `arm-lower-far`.
+
+---
+
+## 27. Permanent skill gear (side-profile Climber & Floater overlays)
+
+**File:** `critter-skill-gear.png` — **1500×1000**, 8-bit RGBA, transparent.
+
+**Why:** Climber and Floater are **permanent** skills that can be assigned long before a critter hits a wall or cliff edge. Currently, `props/harness` on `critter-props.png` is painted straight front-on and cannot sit naturally on our side-profile torso, so Climbers and Floaters look identical to plain walkers until their skill triggers.
+
+**Content & layout:**
+- **2 separate side-profile torso/backpack overlays**, drawn at the **exact scale and side-profile angle** of `parts/torso` on `art/source/critter-parts.png` (where the torso + backpack spans `640×794` px, facing **right**), laid out side by side with **≥ 100 px clear space** between them:
+  1. **Climber rope & carabiner coil** (left): a neat coiled hemp climbing rope (`#D8B982` / `#A8824B`) slung diagonally across the coral vest or hooked onto the side of the canvas backpack, with a bright silver/brass carabiner clip (`#C9A04A`) and a tiny chalk pouch at the belt. Designed to layer directly over `parts/torso` without obscuring the shoulder armholes (`x: 848, y: 808` relative to the parts sheet).
+  2. **Floater strapped umbrella** (right): a compact **furled cream-and-coral umbrella** (matching `props/umbrella-closing` colours `#E8664A` coral and `#F4E8CF` cream) tucked cleanly at a slight diagonal angle into the side strap of the backpack, J-handle peeking neatly above the pack. Drawn so it attaches cleanly onto the `torso` bone and hides automatically the moment the critter pops its umbrella open in `float`.
+- **Optional alignment check:** Sending a quick flattened preview of `parts/torso` wearing each piece (any size) makes placement pixel-exact on the first try.
+
+---
+
+## 28. Front-facing Blocker (optional upgrade)
+
+**File:** `critter-blocker-front.png` — **2000×1000** (or 2048×1024), 8-bit RGBA, transparent.
+
+**Why:** Right now the side-profile rig holds the STOP sign out in front, which reads cleanly—but because Blockers stop walkers arriving from **both left and right**, a dedicated **front-facing** Blocker (standing squarely facing the camera with both arms stretched wide, matching the Blocker card in `art/source/skill-portraits.png`, top-right) is the classic, unmistakable silhouette.
+
+**Content & layout:**
+- **2 or 3 frames** laid out in a horizontal row, equal-sized cells (e.g. **640×960** per frame, centred horizontally, **boot soles sitting on the exact same bottom baseline** in every frame), matching the exact proportions, palette, knitted ochre beanie, brass goggles, coral vest, belt, brown leather gloves, and brown hiking boots of the assembled critter (`art/reference/critter-side.png`):
+  1. **Frame 1 — Firm stance:** facing directly toward the camera, feet planted wide, determined furrowed brow and set frown, both arms extended symmetrically out to left and right with open palms facing outward (`"STOP!"` in both directions), optional small round STOP badge pinned on the chest strap.
+  2. **Frame 2 — Left-lean halt:** subtle breathing bounce + slight weight shift leaning left with left palm pushing firmly out.
+  3. **Frame 3 — Right-lean halt:** mirror weight shift leaning right with right palm pushing firmly out.
+- **Lighting:** Same soft top-left key light and warm painterly brush outlines as `critter-parts.png` and `critter-head-hat.png`. No ground shadow baked in (the rig supplies the contact shadow).
 
 ---
 

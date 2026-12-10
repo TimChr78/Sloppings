@@ -56,6 +56,7 @@ export class GameView {
   private backdrop: Backdrop | null = null;
   private loadToken = 0;
   private acc = 0;
+  private renderTime = 0;
   private zoom = 1;
   private camX = 0;
   private camY = 0;
@@ -108,7 +109,18 @@ export class GameView {
     this.objects = new LevelObjectsView(style.objects, this.world, style);
     this.fx?.destroy();
     this.fx = new Fx(fxAtlas, this.world.terrain);
-    this.layer.addChild(this.objects.back, this.terrainView.container, this.objects.front, this.crittersLayer, this.objects.hazards, this.objects.decorFront, this.fx.container, this.crittersGfx);
+    this.layer.addChild(
+      this.objects.back,
+      this.terrainView.container,
+      this.objects.front,
+      this.crittersLayer,
+      this.objects.hazards,
+      this.objects.decorFront,
+      this.objects.lights,
+      this.fx.container,
+      this.crittersGfx,
+    );
+    this.renderTime = 0;
     this.zoom = this.defaultZoom();
     this.camX = level.camera?.x ?? 0;
     this.camY = level.camera?.y ?? 0;
@@ -158,6 +170,8 @@ export class GameView {
     // Effects run on game time, so they freeze with pause and speed up with fast-forward; they
     // keep playing after the level ends (the last critter's explosion ends it).
     const fxDt = this.paused ? 0 : (Math.min(dtMs, 100) * this.speed) / 1000;
+    this.renderTime += fxDt;
+    this.terrainView?.setTime(this.renderTime);
     this.objects?.update(w, fxDt);
     this.fx?.update(fxDt, { x: this.camX, y: this.camY, w: this.app.screen.width / this.zoom, h: this.app.screen.height / this.zoom });
     this.drawCritters(alpha);
@@ -198,9 +212,11 @@ export class GameView {
       const x = c.prevX + (c.x - c.prevX) * alpha;
       const y = c.prevY + (c.y - c.prevY) * alpha;
       rig.root.position.set(x, y);
-      poseCritter(rig, { state: c.state, t: c.age + alpha, seed: c.id, fuse: c.fuse, climber: c.climber }, c.dir);
+      poseCritter(rig, { state: c.state, t: c.age + alpha, seed: c.id, fuse: c.fuse, climber: c.climber, floater: c.floater }, c.dir);
       if (c === this.hovered) {
-        g.ellipse(x, y, BODY_HALF_W + 7, 4).stroke({ width: 1.5, color: 0x5ff0ff });
+        const pulse = 0.78 + 0.22 * Math.sin(this.renderTime * 7);
+        g.ellipse(x, y, BODY_HALF_W + 9, 5).stroke({ width: 3.5, color: 0x5ff0ff, alpha: 0.28 * pulse });
+        g.ellipse(x, y, BODY_HALF_W + 7, 4).stroke({ width: 1.4, color: 0x9ef8ff, alpha: 0.95 });
       }
     }
     for (const [id, rig] of this.rigs) {

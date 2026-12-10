@@ -119,6 +119,14 @@ export class Fx {
         else if (e.name === 'burn') this.burn(e.x, e.y);
         else if (e.name === 'splat') this.splat(e.x, e.y);
         else if (e.name === 'saved') for (let i = 0; i < 4; i++) this.sparkle(e.x + rand(-8, 8), e.y - rand(6, 22));
+        else if (e.name === 'plank' || e.name === 'planks-low') {
+          this.puff(e.x + rand(-4, 4), e.y - 2, rand(6, 9));
+          this.sparkle(e.x + rand(-3, 3), e.y - 3);
+        } else if (e.name === 'reject') {
+          for (let i = 0; i < 3; i++) this.sparkle(e.x + rand(-5, 5), e.y - rand(4, 14));
+        } else if (e.name === 'assign') {
+          for (let i = 0; i < 2; i++) this.sparkle(e.x + rand(-5, 5), e.y - rand(10, 22));
+        }
         break;
       default:
         break;

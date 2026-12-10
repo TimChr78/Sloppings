@@ -107,6 +107,37 @@ function endFade(w: number): Texture {
   return Texture.from(c);
 }
 
+interface GlowLight {
+  sprite: Sprite;
+  baseAlpha: number;
+  baseSX: number;
+  baseSY: number;
+  speed: number;
+  amp: number;
+  phase: number;
+  /** Optional linked exit view so portal light flares when a critter enters. */
+  exit?: ExitView;
+}
+
+let glowTex: Texture | null = null;
+/** Soft radial additive light sprite texture, shared by lanterns, crystals, fire and portals. */
+function getGlowTexture(): Texture {
+  if (glowTex) return glowTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.28, 'rgba(255,255,255,0.55)');
+  g.addColorStop(0.62, 'rgba(255,255,255,0.16)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  glowTex = Texture.from(c);
+  return glowTex;
+}
+
 /**
  * Draws a level's entrances and exits from the forest object art (`back`,
  * meant to sit behind the terrain so bases sink into the ground) and
@@ -122,8 +153,11 @@ export class LevelObjectsView {
   readonly decorFront = new Container();
   /** Water and fire, in front of the critters so a drowning one sinks into the water. */
   readonly hazards = new Container();
+  /** Soft additive environmental light pools (lanterns, crystals, fire, exit portals). */
+  readonly lights = new Container();
   private readonly pools: WaterView[] = [];
   private readonly fires: FireView[] = [];
+  private readonly glows: GlowLight[] = [];
   private time = 0;
 
   constructor(
@@ -131,6 +165,7 @@ export class LevelObjectsView {
     world: World,
     art?: { water: WaterArt; fire: FireArt },
   ) {
+    this.lights.blendMode = 'add';
     for (const d of world.level.decor ?? []) this.addDecor(d);
     world.objects.forEach((o, i) => {
       const d = o.def;
@@ -140,6 +175,30 @@ export class LevelObjectsView {
       else if (d.type === 'water' && art) this.addWater(art.water, d.x, d.y, d.w, d.h);
       else if (d.type === 'fire' && art) this.addFire(art.fire, d.x, d.y, d.w, d.h);
     });
+  }
+
+  private addLight(
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    color: number,
+    alpha: number,
+    speed: number,
+    amp: number,
+    phase: number,
+    exit?: ExitView,
+  ): void {
+    const s = new Sprite(getGlowTexture());
+    s.anchor.set(0.5);
+    s.position.set(x, y);
+    const sx = (rx * 2) / 128;
+    const sy = (ry * 2) / 128;
+    s.scale.set(sx, sy);
+    s.tint = color;
+    s.alpha = alpha;
+    this.lights.addChild(s);
+    this.glows.push({ sprite: s, baseAlpha: alpha, baseSX: sx, baseSY: sy, speed, amp, phase, exit });
   }
 
   private addDecor(d: Decor): void {
@@ -152,10 +211,20 @@ export class LevelObjectsView {
     const s = new Sprite(this.atlas.texture(frame));
     s.anchor.set(0.5, 1);
     const k = d.h ? d.h / a.h : OBJ_SCALE;
-    s.scale.set(((d.flip ? -1 : 1) * k * a.w) / s.texture.width, (k * a.h) / s.texture.height);
+    const h = k * a.h;
+    s.scale.set(((d.flip ? -1 : 1) * k * a.w) / s.texture.width, h / s.texture.height);
     // Sink the base a little so it meets uneven ground.
     s.position.set(d.x, d.y + 2);
     (d.front ? this.decorFront : this.back).addChild(s);
+    // Soft additive light pools for emissive forest decorations.
+    if (d.name === 'lantern') {
+      const lx = d.x + (d.flip ? -h * 0.14 : h * 0.14);
+      this.addLight(lx, d.y - h * 0.56, h * 1.45, h * 1.45, 0xffb84d, 0.34, 4.2, 0.12, d.x * 0.13);
+    } else if (d.name === 'crystal') {
+      this.addLight(d.x, d.y - h * 0.48, h * 1.65, h * 1.5, 0x52f2a2, 0.28, 1.8, 0.15, d.x * 0.19);
+    } else if (d.name === 'mushrooms') {
+      this.addLight(d.x, d.y - h * 0.45, h * 1.35, h * 1.1, 0xffd078, 0.16, 1.3, 0.1, d.x * 0.23);
+    }
   }
 
   private addWater(art: WaterArt, x: number, y: number, w: number, h: number): void {
@@ -207,6 +276,8 @@ export class LevelObjectsView {
     node.mask = mask;
     this.hazards.addChild(node);
     this.fires.push({ frames, phase: (x * 0.37) % 4 });
+    // Warm flickering firelight pool over the hearth and nearby terrain.
+    this.addLight(x + w / 2, ground - h * 0.45, w * 0.8 + 26, h * 1.8 + 20, 0xff7a22, 0.34, 7.5, 0.18, x * 0.31);
   }
 
   private addTrap(index: number, x: number, floorY: number): void {
@@ -271,7 +342,10 @@ export class LevelObjectsView {
     inner.addChild(mask, vortex, arch);
     node.addChild(inner);
     this.back.addChild(node);
-    this.exits.push({ node, vortex, base, glow: 0 });
+    const ev: ExitView = { node, vortex, base, glow: 0 };
+    this.exits.push(ev);
+    const portalY = floorY + (EXIT_PORTAL_CENTRE[1] - EXIT_FLOOR[1]) * OBJ_SCALE;
+    this.addLight(x, portalY, 58, 62, 0x45c8ff, 0.32, 2.2, 0.14, x * 0.17, ev);
   }
 
   /** A critter went through the exit nearest (x, y): the vortex flares. */
@@ -320,6 +394,13 @@ export class LevelObjectsView {
       p.body.tilePosition.x = -p.x - t * 3;
       p.surface.y = p.y - WATER_LINE * p.surface.tileScale.y + 0.6 * Math.sin(t * 1.4);
     }
+    for (const l of this.glows) {
+      const wave = 1 + l.amp * (0.65 * Math.sin(t * l.speed + l.phase) + 0.35 * Math.sin(t * l.speed * 2.3 + l.phase));
+      const flare = l.exit ? l.exit.glow : 0;
+      l.sprite.alpha = Math.min(0.95, l.baseAlpha * wave + 0.38 * flare);
+      const sc = 1 + 0.06 * (wave - 1) + 0.24 * flare;
+      l.sprite.scale.set(l.baseSX * sc, l.baseSY * sc);
+    }
     this.drawHazards(world, t);
   }
 
@@ -362,6 +443,7 @@ export class LevelObjectsView {
     this.back.destroy({ children: true });
     this.decorFront.destroy({ children: true });
     this.hazards.destroy({ children: true });
+    this.lights.destroy({ children: true });
     this.front.destroy();
   }
 }

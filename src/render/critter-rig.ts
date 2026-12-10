@@ -1,4 +1,4 @@
-import { Assets, Container, Mesh, MeshGeometry, Sprite, type Spritesheet, type Texture } from 'pixi.js';
+import { Assets, Container, Mesh, MeshGeometry, Sprite, Text, Texture, type Spritesheet } from 'pixi.js';
 import { BODY_H } from '../sim/constants';
 
 /** Feet to pom-pom top in art px, at rest. */
@@ -33,7 +33,9 @@ export type BoneName =
   | 'gripFar'
   | 'footNear'
   | 'footFar'
-  | 'overhead';
+  | 'overhead'
+  | 'climberGear'
+  | 'floaterGear';
 
 interface BoneDef {
   name: BoneName;
@@ -105,7 +107,7 @@ const SKELETON: BoneDef = {
               name: 'armLowerFar',
               frame: 'parts/arm-lower-far',
               joint: [1680, 1025],
-              at: [1596, 975],
+              at: [1596, 958],
               rot: -24,
               children: [
                 'self',
@@ -127,7 +129,7 @@ const SKELETON: BoneDef = {
               name: 'legLowerFar',
               frame: 'parts/leg-lower-far',
               joint: [1192, 1557],
-              at: [1200, 1522],
+              at: [1195, 1504],
               rot: 3,
               children: ['self', { name: 'footFar', frame: 'parts/foot-far', joint: [1175, 1690], at: [1175, 1690] }],
             },
@@ -155,13 +157,15 @@ const SKELETON: BoneDef = {
           at: [960, 1170],
           children: [
             'self',
+            { name: 'floaterGear', frame: 'props/floater-gear', joint: [960, 1170], at: [960, 1170] },
+            { name: 'climberGear', frame: 'props/climber-gear', joint: [960, 1170], at: [960, 1170] },
             { name: 'chest', at: [1060, 930] },
             {
               name: 'neck',
               at: [1000, 665],
               children: [
                 {
-                  // The head wearing its beanie and goggles, painted as one piece (R7) at 2.5x the body's scale.
+                  // The head wearing its beanie and goggles, mouth-blank (R8) at 2.5x the body's scale.
                   name: 'head',
                   frame: 'parts/head-hat',
                   joint: [732, 1364],
@@ -174,7 +178,7 @@ const SKELETON: BoneDef = {
                       at: [1082, 1140],
                       children: [
                         { name: 'nose', at: [1257, 1164] },
-                        { name: 'mouth', at: [1082, 1364] },
+                        { name: 'mouth', frame: 'face/neutral-mouth', joint: [1618, 1372], at: [1618, 1372] },
                         { name: 'eyeFar', at: [1082, 984] },
                         { name: 'eyeNear', frame: 'face/neutral-eye', at: [1078, 984], scale: [1.8, 2.25] },
                       ],
@@ -197,7 +201,7 @@ const SKELETON: BoneDef = {
               name: 'legLowerNear',
               frame: 'parts/leg-lower-near',
               joint: [773, 1580],
-              at: [855, 1540],
+              at: [848, 1522],
               rot: -3,
               children: ['self', { name: 'footNear', frame: 'parts/foot-near', joint: [745, 1730], at: [745, 1730] }],
             },
@@ -215,7 +219,7 @@ const SKELETON: BoneDef = {
               name: 'armLowerNear',
               frame: 'parts/arm-lower-near',
               joint: [1332, 1053],
-              at: [1340, 985],
+              at: [1342, 968],
               children: [
                 'self',
                 { name: 'handNear', frame: 'parts/hand-near', joint: [1462, 1178], at: [1462, 1178], children: ['self', { name: 'gripNear', at: [1528, 1246] }] },
@@ -233,6 +237,9 @@ export interface Bone {
   readonly name: BoneName;
   readonly node: Container;
   readonly sprite: Sprite | null;
+  readonly joint: [number, number];
+  /** True when the bone's joint is fixed in sheet px (so swapping frames updates the sprite anchor to stay aligned). */
+  readonly fixedJoint: boolean;
   readonly restX: number;
   readonly restY: number;
   readonly restSX: number;
@@ -453,26 +460,139 @@ function applyFrame(sprite: Sprite, frame: string, scale = 1): [number, number] 
   return [w, h];
 }
 
+let shadowTex: Texture | null = null;
+/** Soft elliptical contact shadow texture, shared across every critter rig. */
+function getShadowTexture(): Texture {
+  if (shadowTex) return shadowTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 32;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 16, 2, 32, 16, 30);
+  g.addColorStop(0, 'rgba(10, 16, 12, 0.72)');
+  g.addColorStop(0.55, 'rgba(10, 16, 12, 0.36)');
+  g.addColorStop(1, 'rgba(10, 16, 12, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 32);
+  shadowTex = Texture.from(c);
+  return shadowTex;
+}
+
+/** Per-rig animation smoothing memory (used by critter-anims for crossfading state transitions). */
+export interface RigBlendState {
+  lastState: string | null;
+  lastT: number;
+  blendFrom: {
+    rot: Record<string, number>;
+    offX: Record<string, number>;
+    offY: Record<string, number>;
+    lean: number;
+    squashX: number;
+    squashY: number;
+  } | null;
+  blendDuration: number;
+  blendStartT: number;
+  cur: {
+    rot: Record<string, number>;
+    offX: Record<string, number>;
+    offY: Record<string, number>;
+    lean: number;
+    squashX: number;
+    squashY: number;
+  };
+}
+
+interface PropSlot {
+  /** Positioned at the grip point, rotated by prop rotation, uniformly scaled by propScale. */
+  holder: Container;
+  sprite: Sprite;
+  spark: Sprite | null;
+}
+
 /** One puppet instance. Bones are plain containers; animation sets their rotation/offsets each frame. */
 export class CritterRig {
   /** Feet at (0, 0), sized so the rig is BODY_H sim px tall. */
   readonly root = new Container();
   readonly bones = new Map<BoneName, Bone>();
+  /** Soft ground shadow drawn underneath the critter's boots. */
+  readonly shadow: Sprite;
+  /** Optional dedicated front-facing sprite (used for Blocker so it guards both left and right). */
+  private readonly frontSprite: Sprite;
+  /** Un-mirrored countdown label shown above ticking bombers. */
+  private readonly countdown: Text;
+  /** Animation crossfade memory owned by this rig instance. */
+  readonly blend: RigBlendState = {
+    lastState: null,
+    lastT: -1,
+    blendFrom: null,
+    blendDuration: 0,
+    blendStartT: 0,
+    cur: { rot: {}, offX: {}, offY: {}, lean: 0, squashX: 1, squashY: 1 },
+  };
   /** Props currently attached, by attachment bone. */
-  private readonly props = new Map<string, Sprite>();
+  private readonly props = new Map<string, PropSlot>();
   /** Frame and extra scale shown by each sprite, so textures can be swapped when the atlas level changes. */
   private readonly frames = new Map<Sprite, string>();
-  private readonly propScale = new Map<Sprite, number>();
+  private readonly spriteScale = new Map<Sprite, number>();
   private readonly skins: Skin[] = [];
   private version = levelVersion;
 
   constructor() {
     this.root.scale.set(BODY_H / RIG_HEIGHT);
+    this.shadow = new Sprite(getShadowTexture());
+    this.shadow.anchor.set(0.5, 0.5);
+    this.shadow.width = 680;
+    this.shadow.height = 175;
+    this.shadow.position.set(10, 12);
+    this.shadow.alpha = 0.45;
+    this.root.addChild(this.shadow);
     this.build(SKELETON, this.root, [0, 0]);
+    this.frontSprite = new Sprite();
+    this.frontSprite.visible = false;
+    this.root.addChild(this.frontSprite);
+    this.countdown = new Text({
+      text: '',
+      style: {
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontSize: 340,
+        fontWeight: '900',
+        fill: '#fff6cc',
+        stroke: { color: '#2b1408', width: 52, join: 'round' },
+      },
+    });
+    this.countdown.anchor.set(0.5, 1);
+    this.countdown.position.set(0, -RIG_HEIGHT - 90);
+    this.countdown.visible = false;
+    this.root.addChild(this.countdown);
   }
 
   bone(name: BoneName): Bone {
     return this.bones.get(name)!;
+  }
+
+  /** Updates the soft elliptical contact shadow under the boots. */
+  setShadow(alpha: number, scaleX = 1, offsetY = 12): void {
+    this.shadow.visible = alpha > 0.01;
+    this.shadow.alpha = alpha;
+    this.shadow.width = 680 * scaleX;
+    this.shadow.height = 175 * (0.7 + 0.3 * scaleX);
+    this.shadow.position.set(10, offsetY);
+  }
+
+  /** Shows an upright (never mirrored) bomber countdown digit above the critter's head. */
+  setCountdown(digit: number | null, dir: 1 | -1, pulse = 0, urgent = false): void {
+    if (digit === null) {
+      this.countdown.visible = false;
+      return;
+    }
+    this.countdown.visible = true;
+    const text = String(digit);
+    if (this.countdown.text !== text) this.countdown.text = text;
+    this.countdown.style.fill = urgent ? '#ff7c47' : '#fff4c2';
+    const sc = 1 + 0.24 * pulse;
+    // Counter-flip X so digits always read left-to-right regardless of critter facing.
+    this.countdown.scale.set(dir * sc, sc);
+    this.countdown.position.set(0, -RIG_HEIGHT - 120 - 35 * pulse);
   }
 
   /** `parentJoint` is the parent's joint in the parent's sheet px; children's `at` are in the same space. */
@@ -497,8 +617,20 @@ export class CritterRig {
     node.position.set(restX, restY);
     node.scale.set(sx, sy);
     node.rotation = restRot;
+    if (def.name === 'climberGear' || def.name === 'floaterGear') node.visible = false;
     parent.addChild(node);
-    this.bones.set(def.name, { name: def.name, node, sprite, restX, restY, restSX: sx, restSY: sy, restRot });
+    this.bones.set(def.name, {
+      name: def.name,
+      node,
+      sprite,
+      joint,
+      fixedJoint: def.joint !== undefined,
+      restX,
+      restY,
+      restSX: sx,
+      restSY: sy,
+      restRot,
+    });
     const kids = def.children ?? ['self'];
     if (!kids.includes('self')) kids.unshift('self');
     let selfAt = -1;
@@ -523,18 +655,46 @@ export class CritterRig {
     for (const sk of this.skins) sk.update();
   }
 
+  /**
+   * Switches between the articulated side-profile rig (`frame = null`) and a
+   * full-body front-facing sprite (such as the arms-out Blocker). Counter-flips X
+   * by `dir` so chest badges like "STOP" always read left-to-right.
+   */
+  setFrontSprite(frame: string | null, dir: 1 | -1, scaleX = 1, scaleY = 1, offsetY = 0): void {
+    const body = this.bone('body').node;
+    if (!frame) {
+      body.visible = true;
+      this.frontSprite.visible = false;
+      return;
+    }
+    body.visible = false;
+    this.frontSprite.visible = true;
+    const [w, h] = applyFrame(this.frontSprite, frame, 1);
+    this.frames.set(this.frontSprite, frame);
+    this.spriteScale.set(this.frontSprite, 1);
+    const a = artInfo(frame);
+    this.frontSprite.anchor.set(-a.sheetX / w, -a.sheetY / h);
+    this.frontSprite.scale.x *= dir * scaleX;
+    this.frontSprite.scale.y *= scaleY;
+    this.frontSprite.position.set(0, offsetY);
+  }
+
   /** Swaps every texture to the current atlas level if it changed since the last call. */
   syncDetail(): void {
     if (this.version === levelVersion) return;
     this.version = levelVersion;
-    for (const [sprite, frame] of this.frames) applyFrame(sprite, frame, this.propScale.get(sprite) ?? 1);
+    for (const [sprite, frame] of this.frames) applyFrame(sprite, frame, this.spriteScale.get(sprite) ?? 1);
     for (const sk of this.skins) sk.setTexture(critterTexture(sk.frame));
   }
 
   setFrame(name: BoneName, frame: string): void {
     const b = this.bone(name);
     if (b.sprite && this.frames.get(b.sprite) !== frame) {
-      applyFrame(b.sprite, frame);
+      const [w, h] = applyFrame(b.sprite, frame);
+      if (b.fixedJoint) {
+        const a = artInfo(frame);
+        b.sprite.anchor.set((b.joint[0] - a.sheetX) / w, (b.joint[1] - a.sheetY) / h);
+      }
       this.frames.set(b.sprite, frame);
     }
   }
@@ -542,38 +702,70 @@ export class CritterRig {
   /**
    * Shows `frame` attached at bone `at` (or hides it with null). `grip` is the
    * point of the prop held at the bone, in art px of the prop.
+   * Optional `spark` renders an animated `props/spark` at `(dx, dy)` in the prop's art px from its grip.
    */
-  setProp(at: BoneName, frame: string | null, grip?: [number, number], rotationDeg = 0, scale = 1, front = false): Sprite | null {
-    let s = this.props.get(at);
+  setProp(
+    at: BoneName,
+    frame: string | null,
+    grip?: [number, number],
+    rotationDeg = 0,
+    scale = 1,
+    front = false,
+    scaleX = 1,
+    scaleY = 1,
+    spark?: { dx: number; dy: number; scale: number; rotDeg: number; alpha: number } | null,
+  ): Sprite | null {
+    let slot = this.props.get(at);
     if (!frame) {
-      if (s) s.visible = false;
+      if (slot) slot.holder.visible = false;
       return null;
     }
-    if (!s) {
-      s = new Sprite();
-      this.props.set(at, s);
+    if (!slot) {
+      const holder = new Container();
+      const sprite = new Sprite();
+      holder.addChild(sprite);
+      slot = { holder, sprite, spark: null };
+      this.props.set(at, slot);
       const node = this.bone(at).node;
       if (at === 'gripNear' || at === 'gripFar') {
         // Inside the hand bone, behind the glove, so the paw closes over the handle. Grip points never move off their rest spot.
-        s.position.copyFrom(node.position);
-        node.parent!.addChildAt(s, 0);
+        holder.position.copyFrom(node.position);
+        node.parent!.addChildAt(holder, 0);
       } else {
-        node.addChild(s);
+        node.addChild(holder);
       }
     }
     if (at === 'gripNear' || at === 'gripFar') {
       // Handles go behind the paw (the fist closes over them); things held in the palm go in front.
-      const parent = s.parent!;
+      const parent = slot.holder.parent!;
       const want = front ? parent.children.length - 1 : 0;
-      if (parent.getChildIndex(s) !== want) parent.setChildIndex(s, want);
+      if (parent.getChildIndex(slot.holder) !== want) parent.setChildIndex(slot.holder, want);
     }
-    s.visible = true;
-    const [w, h] = applyFrame(s, frame, scale);
-    this.frames.set(s, frame);
-    this.propScale.set(s, scale);
+    slot.holder.visible = true;
+    slot.holder.rotation = (rotationDeg * Math.PI) / 180;
+    slot.holder.scale.set(scale * scaleX, scale * scaleY);
+    const [w, h] = applyFrame(slot.sprite, frame, 1);
+    this.frames.set(slot.sprite, frame);
+    this.spriteScale.set(slot.sprite, 1);
     const [gx, gy] = grip ?? [w / 2, h / 2];
-    s.anchor.set(gx / w, gy / h);
-    s.rotation = (rotationDeg * Math.PI) / 180;
-    return s;
+    slot.sprite.anchor.set(gx / w, gy / h);
+    if (spark && spark.alpha > 0.01) {
+      if (!slot.spark) {
+        slot.spark = new Sprite();
+        slot.spark.anchor.set(0.5);
+        slot.spark.blendMode = 'add';
+        slot.holder.addChild(slot.spark);
+      }
+      slot.spark.visible = true;
+      applyFrame(slot.spark, 'props/spark', spark.scale);
+      this.frames.set(slot.spark, 'props/spark');
+      this.spriteScale.set(slot.spark, spark.scale);
+      slot.spark.position.set(spark.dx, spark.dy);
+      slot.spark.rotation = (spark.rotDeg * Math.PI) / 180;
+      slot.spark.alpha = spark.alpha;
+    } else if (slot.spark) {
+      slot.spark.visible = false;
+    }
+    return slot.sprite;
   }
 }
