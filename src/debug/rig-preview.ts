@@ -8,13 +8,13 @@ import { Terrain } from '../sim/terrain';
 import { Atlas } from '../render/atlas';
 import { Fx } from '../render/fx';
 
-const STATES: { state: CritterState; label: string; loop: number; fuse?: boolean }[] = [
+const STATES: { state: CritterState; label: string; loop: number; fuse?: boolean; climber?: boolean; floater?: boolean }[] = [
   { state: 'walk', label: 'walk', loop: 80 },
   { state: 'walk', label: 'walk + bomb', loop: 80, fuse: true },
   { state: 'fall', label: 'fall', loop: 60 },
-  { state: 'float', label: 'float', loop: 160 },
-  { state: 'climb', label: 'climb', loop: 96 },
-  { state: 'hoist', label: 'hoist', loop: 24 },
+  { state: 'float', label: 'float', loop: 160, floater: true },
+  { state: 'climb', label: 'climb', loop: 96, climber: true },
+  { state: 'hoist', label: 'hoist', loop: 24, climber: true },
   { state: 'block', label: 'block', loop: 120 },
   { state: 'build', label: 'build', loop: 64 },
   { state: 'shrug', label: 'shrug', loop: 40 },
@@ -26,6 +26,7 @@ const STATES: { state: CritterState; label: string; loop: number; fuse?: boolean
   { state: 'drown', label: 'drown', loop: 50 },
   { state: 'burn', label: 'burn', loop: 50 },
   { state: 'exiting', label: 'exit', loop: 40 },
+  { state: 'walk', label: 'climber + floater', loop: 80, climber: true, floater: true },
 ];
 
 /**
@@ -77,7 +78,12 @@ export async function rigPreview(parent: HTMLElement): Promise<void> {
     t += tk.deltaMS / TICK_MS;
     for (const it of items) {
       const tt = frozen ?? t % it.def.loop;
-      poseCritter(it.rig, { state: it.def.state, t: tt, seed: it.seed, fuse: it.def.fuse ? 100 : 0, climber: false }, facing, size / BODY_H);
+      poseCritter(
+        it.rig,
+        { state: it.def.state, t: tt, seed: it.seed, fuse: it.def.fuse ? 100 : 0, climber: Boolean(it.def.climber), floater: Boolean(it.def.floater) },
+        facing,
+        size / BODY_H,
+      );
     }
   });
 }

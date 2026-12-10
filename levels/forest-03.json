@@ -33,6 +33,9 @@
     { "name": "fern", "x": 250, "y": 360, "h": 24 },
     { "name": "mushrooms", "x": 560, "y": 360, "h": 12, "front": true },
     { "name": "crystal", "x": 1150, "y": 400, "h": 22 },
-    { "name": "fern", "x": 1230, "y": 390, "h": 28, "flip": true }
+    { "name": "fern", "x": 1230, "y": 390, "h": 28, "flip": true },
+    { "name": "cliff-wall-tall", "x": 203, "y": 480, "h": 84 },
+    { "name": "cliff-corner-r1", "x": 698, "y": 414, "h": 56 },
+    { "name": "cliff-base", "x": 171, "y": 362, "h": 26 }
   ]
 }

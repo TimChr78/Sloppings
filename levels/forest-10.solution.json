@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "level": "forest-10",
+  "commands": [
+    {
+      "tick": 40,
+      "type": "assign",
+      "critter": 1,
+      "skill": "climber"
+    },
+    {
+      "tick": 40,
+      "type": "assign",
+      "critter": 1,
+      "skill": "floater"
+    },
+    {
+      "tick": 1376,
+      "type": "assign",
+      "critter": 1,
+      "skill": "basher"
+    },
+    {
+      "tick": 1711,
+      "type": "assign",
+      "critter": 7,
+      "skill": "digger"
+    },
+    {
+      "tick": 1711,
+      "type": "assign",
+      "critter": 18,
+      "skill": "blocker"
+    },
+    {
+      "tick": 2346,
+      "type": "assign",
+      "critter": 7,
+      "skill": "basher"
+    },
+    {
+      "tick": 2583,
+      "type": "assign",
+      "critter": 7,
+      "skill": "builder"
+    },
+    {
+      "tick": 2967,
+      "type": "assign",
+      "critter": 7,
+      "skill": "builder"
+    },
+    {
+      "tick": 3459,
+      "type": "assign",
+      "critter": 7,
+      "skill": "builder"
+    },
+    {
+      "tick": 3843,
+      "type": "assign",
+      "critter": 7,
+      "skill": "builder"
+    },
+    {
+      "tick": 4131,
+      "type": "assign",
+      "critter": 18,
+      "skill": "bomber"
+    }
+  ]
+}

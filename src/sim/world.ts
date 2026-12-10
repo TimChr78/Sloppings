@@ -80,9 +80,9 @@ export class World implements CritterHost {
   /**
    * The critter under a level-space point, preferring ones the skill can be
    * given to and then the nearest. For UI picking only.
+   * `slop`: how far (sim px) outside a critter's body a point still picks it; touch input passes more.
    */
-  /** `slop`: how far (sim px) outside a critter's body a point still picks it; touch input passes more. */
-  pick(x: number, y: number, skill?: Skill, slop = 6): Critter | null {
+  pick(x: number, y: number, skill?: Skill, slop = 6, opts?: { preferWalkers?: boolean; dir?: 1 | -1 }): Critter | null {
     let best: Critter | null = null;
     let bestScore = Infinity;
     for (const c of this.critters) {
@@ -93,6 +93,9 @@ export class World implements CritterHost {
       if (dx > C.BODY_HALF_W + slop || dy > (C.BODY_H >> 1) + slop) continue;
       let score = dx * dx + dy * dy;
       if (skill && !c.canAssign(skill)) score += 10_000;
+      if (opts?.dir && c.dir !== opts.dir) score += 5_000;
+      if (opts?.preferWalkers && c.state !== 'walk') score += 2_000;
+      else if (c.state !== 'walk') score += 18;
       if (score < bestScore) {
         bestScore = score;
         best = c;

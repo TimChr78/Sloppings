@@ -55,6 +55,17 @@ describe('terrain field', () => {
     expect(at(30).top).toBe(NO_SURFACE);
     expect(at(12).a).toBe(16); // dug: air, originally solid
   });
+
+  it('does not sprout grass or hanging roots on steel surfaces', () => {
+    const t = new Terrain(1, 40);
+    for (let y = 10; y < 20; y++) t.set(0, y, MAT.STEEL);
+    t.sealOriginal();
+    const at = field(t);
+    expect(at(10).top).toBe(NO_SURFACE);
+    expect(at(9).top).toBe(NO_SURFACE);
+    expect(at(19).under).toBe(NO_SURFACE);
+    expect(at(20).under).toBe(NO_SURFACE);
+  });
 });
 
 describe('repackChange', () => {

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "level": "forest-06",
+  "commands": [
+    {
+      "tick": 40,
+      "type": "assign",
+      "critter": 1,
+      "skill": "floater"
+    },
+    {
+      "tick": 328,
+      "type": "assign",
+      "critter": 2,
+      "skill": "blocker"
+    },
+    {
+      "tick": 658,
+      "type": "assign",
+      "critter": 1,
+      "skill": "builder"
+    },
+    {
+      "tick": 1042,
+      "type": "assign",
+      "critter": 1,
+      "skill": "builder"
+    },
+    {
+      "tick": 1416,
+      "type": "assign",
+      "critter": 1,
+      "skill": "basher"
+    },
+    {
+      "tick": 1630,
+      "type": "assign",
+      "critter": 2,
+      "skill": "bomber"
+    }
+  ]
+}

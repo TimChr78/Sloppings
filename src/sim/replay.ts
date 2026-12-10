@@ -29,3 +29,24 @@ export function runReplay(level: LevelDef, replay: Replay, onTick?: (w: World) =
 export function makeReplay(level: LevelDef, commands: readonly Command[]): Replay {
   return { version: 1, level: level.id, commands: commands.map((c) => ({ ...c })) };
 }
+
+/**
+ * Deterministically reconstructs a World at `targetTick` by replaying all commands
+ * whose tick is strictly before `targetTick` (so commands applied *at* `targetTick`
+ * are also undone when stepping back).
+ */
+export function replayToTick(level: LevelDef, commands: readonly Command[], targetTick: number): World {
+  const goal = Math.max(0, Math.floor(targetTick));
+  const world = new World(level);
+  const cmds = [...commands].filter((c) => c.tick < goal).sort((a, b) => a.tick - b.tick);
+  let i = 0;
+  while (!world.result && world.tick < goal) {
+    while (i < cmds.length && cmds[i].tick <= world.tick) {
+      world.apply(cmds[i]);
+      i++;
+    }
+    world.step();
+    world.drainEvents();
+  }
+  return world;
+}

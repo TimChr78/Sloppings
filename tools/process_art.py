@@ -51,8 +51,39 @@ LIMB_ENDS = {
     "arm-lower-far": ("hand-far", [(1618, 1325), (1730, 1160), (1800, 1065), (1910, 917)]),
 }
 LIMB_END_OVERLAP = 30
-# The head wearing the beanie and goggles, painted as one piece (R7).
+# The head wearing the beanie and goggles, mouth-blank (R8) so swappable side mouths render cleanly.
 HEAD_HAT = (366, 110, 1654, 1806)
+# Side-profile mouths (R8): 6 expressions in one row on critter-mouths-side.png.
+CRITTER_MOUTHS = {
+    "neutral": (60, 400, 340, 720),
+    "happy": (380, 400, 680, 720),
+    "determined": (720, 400, 1000, 720),
+    "surprised": (1040, 400, 1290, 720),
+    "scared": (1330, 400, 1610, 720),
+    "pain": (1640, 400, 1940, 720),
+}
+# Gloved hand variants (critter-hands.png): (box, scale, rot_ccw_deg, wrist_sheet_xy).
+# Rotated and scaled to align with parts/hand-near (joint 1462,1178) and parts/hand-far (1772,1118).
+CRITTER_HANDS = {
+    "hand-fist-near": ((105, 85, 665, 455), 0.44, -44, (1462, 1178)),
+    "hand-fist-far": ((865, 85, 1410, 460), 0.40, -55, (1772, 1118)),
+    "hand-open-near": ((105, 530, 655, 955), 0.44, -44, (1462, 1178)),
+    "hand-open-far": ((855, 530, 1385, 950), 0.40, -55, (1772, 1118)),
+}
+# Front-facing Blocker (#28): 3 frames (firm center, push left, push right) on critter-blocker-front.png.
+# Each entry: (box, boot_midpoint_x_on_sheet, boot_sole_y_on_sheet).
+CRITTER_BLOCKER = {
+    "front-0": ((10, 60, 665, 960), 334.5, 930.0),
+    "front-1": ((680, 60, 1320, 960), 987.5, 934.0),
+    "front-2": ((1340, 60, 1985, 960), 1678.5, 934.0),
+}
+# Assembled side-profile critter height (feet to pom-pom top) in rig art px; blocker frames scale to match it.
+BLOCKER_RIG_H = 1862.0
+# Permanent skill gear overlays (critter-skill-gear.png) aligned to torso sheet coords (torso box starts at 548,600).
+CRITTER_GEAR = {
+    "climber-gear": ((240, 90, 560, 480), 1.74, (733, 726), False),
+    "floater-gear": ((885, 20, 1055, 465), 1.74, (570, 592), True),
+}
 CRITTER_PROPS = {
     "pickaxe": (30, 90, 420, 527),
     "hammer": (482, 93, 739, 523),
@@ -65,8 +96,7 @@ CRITTER_PROPS = {
     "harness": (1197, 615, 1576, 1071),
     "climbing-pick": (1614, 622, 1951, 1069),
 }
-# Faces (R2): one eye with its brow per expression; the side view shows one eye.
-# The head has its smile and nose drawn in, so mouths are not used.
+# Faces (R2): one eye with its brow per expression; side-profile mouths come from R8 (CRITTER_MOUTHS).
 CRITTER_EYES = {
     "neutral": (860, 215, 990, 395),
     "happy": (1315, 212, 1465, 375),
@@ -97,6 +127,27 @@ FOREST_DECOR = {
     "lantern": (1130, 555, 1500, 1060),
     "mushrooms": (1545, 715, 1915, 1065),
 }
+# Vertical cliff trim & root buttresses (forest-cliff-trim.png): name -> (box, feather_sides).
+# Flat cut edges are softly feathered so each trim piece melts seamlessly into rock/soil cliffs.
+FOREST_CLIFF_TRIM = {
+    "cliff-corner-r1": ((90, 40, 580, 580), ("left", "top")),
+    "cliff-corner-r2": ((90, 610, 570, 1080), ("left", "top", "bottom")),
+    "cliff-wall-tall": ((650, 120, 1015, 1080), ("left", "top", "bottom")),
+    "cliff-wall-mid": ((1110, 310, 1420, 1010), ("left", "top")),
+    "cliff-corner-l": ((1410, 45, 1910, 580), ("right", "top")),
+    "cliff-base": ((1330, 630, 1910, 1080), ("right", "bottom")),
+}
+# Foreground dark silhouette framing (forest-fg-framing.png): soft-bokeh canopy branches & ground ferns.
+# Extracted by connected components in row-major order (top row L/M/R, bottom row L/M/R) so overlapping
+# bounding boxes never clip or bleed into neighbouring pieces.
+FOREST_FG_NAMES = [
+    "fg-top-left",
+    "fg-top-mid",
+    "fg-top-right",
+    "fg-bot-left",
+    "fg-bot-mid",
+    "fg-bot-right",
+]
 
 # HUD kit: name -> box. Icons are one row along the bottom.
 HUD_PIECES = {
@@ -256,8 +307,29 @@ def blobs(img: np.ndarray, box: tuple[int, int, int, int], min_area: int, floor:
     return sorted(out, key=lambda p: -p[0].shape[0] * p[0].shape[1])
 
 
+def feather_edges(img: np.ndarray, sides: tuple[str, ...], px: int = 18) -> np.ndarray:
+    """Feathers straight cut edges of a cliff-trim sprite so it blends seamlessly onto terrain."""
+    out = img.copy()
+    h, w = out.shape[:2]
+    a = out[..., 3].astype(np.float32)
+    for side in sides:
+        n = min(px, w if side in ("left", "right") else h)
+        ramp = np.linspace(0.0, 1.0, n, dtype=np.float32)
+        ramp = ramp * ramp * (3.0 - 2.0 * ramp)
+        if side == "left":
+            a[:, :n] *= ramp[None, :]
+        elif side == "right":
+            a[:, w - n :] *= ramp[::-1][None, :]
+        elif side == "top":
+            a[:n, :] *= ramp[:, None]
+        elif side == "bottom":
+            a[h - n :, :] *= ramp[::-1, None]
+    out[..., 3] = np.clip(a + 0.5, 0, 255).astype(np.uint8)
+    return out
+
+
 def forest_objects() -> None:
-    """Entrance, exit arch (plus a mask of its opening) and portal vortex, at full resolution."""
+    """Entrance, exit arch (plus a mask of its opening), portal vortex, traps, decor and cliff trim."""
     pieces: dict[str, tuple[np.ndarray, int, int]] = {}
     ent = np.asarray(Image.open(SRC / "forest-entrance.png").convert("RGBA"))
     for name, box in ENTRANCE_BOXES.items():
@@ -288,7 +360,46 @@ def forest_objects() -> None:
     decor = np.asarray(Image.open(SRC / "forest-props.png").convert("RGBA"))
     for name, box in FOREST_DECOR.items():
         pieces[f"decor-{name}"] = cut(decor, box, 400, name not in ("crystal", "lantern"))
+    if (SRC / "forest-cliff-trim.png").exists():
+        trim = np.asarray(Image.open(SRC / "forest-cliff-trim.png").convert("RGBA"))
+        for name, (box, sides) in FOREST_CLIFF_TRIM.items():
+            img, sx, sy = cut(trim, box, 120, False)
+            pieces[f"decor-{name}"] = (feather_edges(img, sides, px=22), sx, sy)
     pack_atlas(pieces, 0.6, OUT / "forest", "objects", width=2048)
+
+
+def forest_foreground() -> None:
+    """Packs soft-bokeh foreground canopy branches and bottom ferns into a separate parallax atlas."""
+    if not (SRC / "forest-fg-framing.png").exists():
+        return
+    sheet = np.asarray(Image.open(SRC / "forest-fg-framing.png").convert("RGBA"))
+    # Preserve delicate low-alpha bokeh edges (floor=4) and separate the 6 pieces by connected
+    # components so neighbouring branches/ferns whose bounding boxes overlap never bleed into each other.
+    a = sheet[..., 3].copy()
+    a[a < 4] = 0
+    lab, n = ndimage.label(a > 0)
+    objs = ndimage.find_objects(lab)
+    comps: list[tuple[int, int, slice, slice, int]] = []
+    h_mid = sheet.shape[0] // 2
+    for idx, sl in enumerate(objs, start=1):
+        if sl is None:
+            continue
+        mask = lab[sl] == idx
+        if int(mask.sum()) < 10_000:
+            continue
+        cy = (sl[0].start + sl[0].stop) // 2
+        cx = (sl[1].start + sl[1].stop) // 2
+        comps.append((0 if cy < h_mid else 1, cx, sl[0], sl[1], idx))
+    comps.sort(key=lambda item: (item[0], item[1]))
+    if len(comps) != len(FOREST_FG_NAMES):
+        raise SystemExit(f"expected {len(FOREST_FG_NAMES)} foreground pieces, found {len(comps)}")
+    pieces: dict[str, tuple[np.ndarray, int, int]] = {}
+    for name, (_, _, sy, sx, idx) in zip(FOREST_FG_NAMES, comps):
+        sub = sheet[sy, sx].copy()
+        mask = (lab[sy, sx] == idx) & (sub[..., 3] >= 4)
+        sub[~mask] = 0
+        pieces[name] = (sub, int(sx.start), int(sy.start))
+    pack_atlas(pieces, 0.75, OUT / "forest", "foreground", width=2048)
 
 
 def plank() -> None:
@@ -450,17 +561,53 @@ def split_below(sheet: np.ndarray, box: tuple[int, int, int, int], line: list[tu
     return above, below
 
 
+def feather_mouth(img: np.ndarray) -> np.ndarray:
+    """Feathers only the left/top cheek fur blend edge of a side-profile mouth, keeping the chin/lip outline crisp."""
+    out = img.copy()
+    h, w = out.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    fl = np.clip(xx / (w * 0.24), 0, 1)
+    ft = np.clip(yy / (h * 0.22), 0, 1)
+    feather = np.minimum(fl, ft) ** 0.7
+    out[..., 3] = (out[..., 3].astype(np.float32) * feather).astype(np.uint8)
+    return out
+
+
+def align_hand(sheet: np.ndarray, box: tuple[int, int, int, int], scale: float, rot_ccw: float, wrist: tuple[int, int]) -> tuple[np.ndarray, int, int]:
+    """Cuts a hand variant, scales and rotates it around its wrist cuff so it drops onto `wrist` in parts-sheet px."""
+    piece, _, _ = cut(sheet, box, 200, True)
+    h, w = piece.shape[:2]
+    im = Image.fromarray(piece, "RGBA").resize((round(w * scale), round(h * scale)), Image.LANCZOS)
+    arr = np.asarray(im)
+    cy = np.nonzero(arr[:, max(1, int(im.width * 0.16)), 3] > 30)[0]
+    cuff_x = im.width * 0.30
+    cuff_y = float(cy.mean()) if len(cy) else im.height * 0.5
+    pad = 420
+    canvas = Image.new("RGBA", (pad * 2, pad * 2), (0, 0, 0, 0))
+    canvas.paste(im, (round(pad - cuff_x), round(pad - cuff_y)))
+    rot = np.asarray(canvas.rotate(rot_ccw, resample=Image.BICUBIC))
+    rot = clean_alpha(rot, floor=18, min_blob=60)
+    ys, xs = np.nonzero(rot[..., 3])
+    trimmed = rot[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+    sx = wrist[0] + int(xs.min()) - pad
+    sy = wrist[1] + int(ys.min()) - pad
+    return trimmed, sx, sy
+
+
 def critter_atlas() -> None:
-    """Packs critter parts, eyes and props into one sprite sheet (PixiJS JSON format), at several detail levels."""
+    """Packs critter parts, eyes, mouths, hands, gear and props into one sprite sheet (PixiJS JSON format)."""
     pieces: dict[str, tuple[np.ndarray, int, int]] = {}
     parts = np.asarray(Image.open(SRC / "critter-parts.png").convert("RGBA"))
     torso_sheet, _, thigh = near_thigh(parts)
     pieces["parts/leg-upper-near"] = thigh
-    head_hat = np.asarray(Image.open(SRC / "critter-head-hat.png").convert("RGBA"))
+    head_src = SRC / "critter-head-hat-blank.png"
+    if not head_src.exists():
+        head_src = SRC / "critter-head-hat.png"
+    head_hat = np.asarray(Image.open(head_src).convert("RGBA"))
     pieces["parts/head-hat"] = cut(head_hat, HEAD_HAT, 200, True)
     for name, box in CRITTER_PARTS.items():
         if name == "head":
-            continue  # replaced by the head wearing the beanie and goggles (R7)
+            continue  # replaced by the head wearing the beanie and goggles (R7/R8)
         src = torso_sheet if name == "torso" else parts
         if name in LIMB_ENDS:
             end, line = LIMB_ENDS[name]
@@ -470,23 +617,78 @@ def critter_atlas() -> None:
     props = np.asarray(Image.open(SRC / "critter-props.png").convert("RGBA"))
     for name, box in CRITTER_PROPS.items():
         pieces[f"props/{name}"] = cut(props, box, 120, name != "spark")
+    if (SRC / "critter-prop-shovel.png").exists():
+        shovel_sheet = np.asarray(Image.open(SRC / "critter-prop-shovel.png").convert("RGBA"))
+        sh, _, _ = cut(shovel_sheet, (0, 0, shovel_sheet.shape[1], shovel_sheet.shape[0]), 200, True)
+        sh_h = 480
+        sh_w = round(sh.shape[1] * sh_h / sh.shape[0])
+        sh_im = np.asarray(Image.fromarray(sh, "RGBA").resize((sh_w, sh_h), Image.LANCZOS))
+        pieces["props/shovel"] = (sh_im, 0, 0)
+    if (SRC / "critter-hands.png").exists():
+        hands_sheet = np.asarray(Image.open(SRC / "critter-hands.png").convert("RGBA"))
+        for name, (box, sc, ang, wrist) in CRITTER_HANDS.items():
+            pieces[f"parts/{name}"] = align_hand(hands_sheet, box, sc, ang, wrist)
+    if (SRC / "critter-skill-gear.png").exists():
+        gear_sheet = np.asarray(Image.open(SRC / "critter-skill-gear.png").convert("RGBA"))
+        for name, (box, sc, (sx, sy), single) in CRITTER_GEAR.items():
+            g, _, _ = cut(gear_sheet, box, 150, single)
+            gh, gw = g.shape[:2]
+            g_im = np.asarray(Image.fromarray(g, "RGBA").resize((round(gw * sc), round(gh * sc)), Image.LANCZOS))
+            pieces[f"props/{name}"] = (g_im, sx, sy)
     faces = np.asarray(Image.open(SRC / "critter-faces.png").convert("RGBA"))
     for name, box in CRITTER_EYES.items():
         pieces[f"face/{name}-eye"] = cut(faces, box, 20, False)
+    if (SRC / "critter-mouths-side.png").exists():
+        mouths_sheet = np.asarray(Image.open(SRC / "critter-mouths-side.png").convert("RGBA"))
+        for name, box in CRITTER_MOUTHS.items():
+            m, _, _ = cut(mouths_sheet, box, 100, True)
+            m = feather_mouth(m)
+            sc = 1.62
+            mh, mw = m.shape[:2]
+            m_im = np.asarray(Image.fromarray(m, "RGBA").resize((round(mw * sc), round(mh * sc)), Image.LANCZOS))
+            # Right muzzle edge sits at x=1618 and top under the nose at y=1372 on head-hat (2000x2000).
+            pieces[f"face/{name}-mouth"] = (m_im, 1618 - m_im.shape[1], 1372)
+    # Optional per-piece logical art size override (so native-res sprites downscale directly without intermediate upscaling).
+    art_override: dict[str, tuple[int, int, int, int]] = {}
+    if (SRC / "critter-blocker-front.png").exists():
+        blk_sheet = np.asarray(Image.open(SRC / "critter-blocker-front.png").convert("RGBA"))
+        # Scale all 3 frames by the same factor (from frame 0's 841 px tall stance -> BLOCKER_RIG_H) so height matches the rig.
+        ref_h = 841.0
+        k_rig = BLOCKER_RIG_H / ref_h
+        for name, (box, boot_cx, boot_y) in CRITTER_BLOCKER.items():
+            b, bx, by = cut(blk_sheet, box, 200, True)
+            bh, bw = b.shape[:2]
+            aw = round(bw * k_rig)
+            ah = round(bh * k_rig)
+            # Store sheetX/sheetY relative to the ground-center boot midpoint (0, 0).
+            ax = round((bx - boot_cx) * k_rig)
+            ay = round((by - boot_y) * k_rig)
+            pieces[f"blocker/{name}"] = (b, ax, ay)
+            art_override[f"blocker/{name}"] = (aw, ah, ax, ay)
 
     out = OUT / "critter"
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("critter*.*"):
         old.unlink()
     for level, scale in enumerate(ATLAS_LEVELS):
-        pack_atlas(pieces, scale, out, f"critter-{level}")
+        pack_atlas(pieces, scale, out, f"critter-{level}", art_override=art_override)
 
 
-def pack_atlas(pieces: dict[str, tuple[np.ndarray, int, int]], scale: float, out: Path, name_out: str, width: int = 0) -> None:
+def pack_atlas(
+    pieces: dict[str, tuple[np.ndarray, int, int]],
+    scale: float,
+    out: Path,
+    name_out: str,
+    width: int = 0,
+    art_override: dict[str, tuple[int, int, int, int]] | None = None,
+) -> None:
     """Downscales every piece with Lanczos, then shelf-packs them tallest first with 2 px padding."""
     scaled = {}
     for name, (img, sx, sy) in pieces.items():
-        h, w = img.shape[:2]
+        if art_override and name in art_override:
+            w, h, sx, sy = art_override[name]
+        else:
+            h, w = img.shape[:2]
         sw, sh = max(1, round(w * scale)), max(1, round(h * scale))
         scaled[name] = (Image.fromarray(img, "RGBA").resize((sw, sh), Image.LANCZOS), w, h, sx, sy)
     width = width or max(128, 1 << round(1024 * scale / 0.35 - 1).bit_length())
@@ -539,6 +741,8 @@ def main() -> None:
     critter_atlas()
     print("forest objects")
     forest_objects()
+    print("forest foreground")
+    forest_foreground()
     print("effects")
     fx_atlas()
     print("hud")

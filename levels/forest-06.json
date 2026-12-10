@@ -1,0 +1,43 @@
+{
+  "id": "forest-06",
+  "name": "Canopy Drop",
+  "world": "forest",
+  "tier": "trail",
+  "width": 1400,
+  "height": 640,
+  "seed": 6,
+  "total": 15,
+  "required": 13,
+  "releaseRate": 45,
+  "timeLimit": 240,
+  "skills": { "floater": 2, "blocker": 1, "builder": 2, "basher": 1, "bomber": 1 },
+  "terrain": [
+    { "op": "rect", "mat": "steel", "x": 0, "y": 0, "w": 24, "h": 540 },
+    { "op": "rect", "mat": "steel", "x": 1376, "y": 0, "w": 24, "h": 540 },
+    { "op": "rect", "mat": "rock", "x": 0, "y": 540, "w": 1400, "h": 100 },
+    { "op": "rect", "mat": "soil", "x": 24, "y": 452, "w": 1352, "h": 88 },
+    { "op": "rect", "mat": "rock", "x": 24, "y": 310, "w": 456, "h": 142 },
+    { "op": "rect", "mat": "soil", "x": 24, "y": 276, "w": 476, "h": 38 },
+    { "op": "ellipse", "mat": "soil", "cx": 290, "cy": 316, "rx": 195, "ry": 14 },
+    { "op": "rect", "mat": "soil", "x": 620, "y": 392, "w": 56, "h": 60 },
+    { "op": "ellipse", "mat": "soil", "cx": 648, "cy": 394, "rx": 28, "ry": 9 },
+    { "op": "poly", "mat": "rock", "points": [[900, 452], [955, 434], [1015, 436], [1065, 452]] }
+  ],
+  "objects": [
+    { "type": "entrance", "x": 250, "y": 224 },
+    { "type": "exit", "x": 1200, "y": 424, "w": 24, "h": 28 }
+  ],
+  "camera": { "x": 0, "y": 140 },
+  "decor": [
+    { "name": "fern", "x": 120, "y": 276, "h": 26 },
+    { "name": "mushrooms", "x": 360, "y": 276, "h": 12, "front": true },
+    { "name": "lantern", "x": 420, "y": 276, "h": 34 },
+    { "name": "log", "x": 760, "y": 452, "h": 22 },
+    { "name": "crystal", "x": 985, "y": 436, "h": 22 },
+    { "name": "lantern", "x": 1110, "y": 452, "h": 36 },
+    { "name": "fern", "x": 1310, "y": 452, "h": 28, "flip": true },
+    { "name": "cliff-corner-r2", "x": 498, "y": 326, "h": 52 },
+    { "name": "cliff-wall-tall", "x": 484, "y": 454, "h": 144 },
+    { "name": "cliff-base", "x": 612, "y": 454, "h": 26 }
+  ]
+}

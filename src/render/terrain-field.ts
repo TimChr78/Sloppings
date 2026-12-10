@@ -37,8 +37,14 @@ export function packTerrain(
   const { width, height, mat, orig } = t;
   const solidAt = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && mat[y * width + x] !== MAT.AIR;
   const origAt = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && orig[y * width + x] === 1;
-  const naturalTop = (x: number, y: number) => solidAt(x, y) && origAt(x, y) && !solidAt(x, y - 1) && !origAt(x, y - 1);
-  const naturalUnder = (x: number, y: number) => solidAt(x, y) && origAt(x, y) && !solidAt(x, y + 1) && !origAt(x, y + 1);
+  // Steel plates and builder planks are man-made and do not sprout forest grass or roots.
+  const organicAt = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= width || y >= height) return false;
+    const m = mat[y * width + x];
+    return m !== MAT.AIR && m !== MAT.STEEL && m !== MAT.PLANK;
+  };
+  const naturalTop = (x: number, y: number) => organicAt(x, y) && origAt(x, y) && !solidAt(x, y - 1) && !origAt(x, y - 1);
+  const naturalUnder = (x: number, y: number) => organicAt(x, y) && origAt(x, y) && !solidAt(x, y + 1) && !origAt(x, y + 1);
 
   const top = new Int16Array(h);
   const under = new Int16Array(h);

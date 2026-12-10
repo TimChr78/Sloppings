@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "level": "forest-09",
+  "commands": [
+    {
+      "tick": 242,
+      "type": "assign",
+      "critter": 1,
+      "skill": "miner"
+    },
+    {
+      "tick": 262,
+      "type": "assign",
+      "critter": 2,
+      "skill": "blocker"
+    },
+    {
+      "tick": 1376,
+      "type": "assign",
+      "critter": 1,
+      "skill": "builder"
+    },
+    {
+      "tick": 1760,
+      "type": "assign",
+      "critter": 1,
+      "skill": "builder"
+    },
+    {
+      "tick": 2278,
+      "type": "assign",
+      "critter": 1,
+      "skill": "builder"
+    },
+    {
+      "tick": 2662,
+      "type": "assign",
+      "critter": 1,
+      "skill": "builder"
+    },
+    {
+      "tick": 3014,
+      "type": "assign",
+      "critter": 2,
+      "skill": "bomber"
+    }
+  ]
+}

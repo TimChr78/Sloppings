@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "level": "forest-08",
+  "commands": [
+    {
+      "tick": 40,
+      "type": "assign",
+      "critter": 1,
+      "skill": "climber"
+    },
+    {
+      "tick": 40,
+      "type": "assign",
+      "critter": 1,
+      "skill": "floater"
+    },
+    {
+      "tick": 1710,
+      "type": "assign",
+      "critter": 1,
+      "skill": "basher"
+    },
+    {
+      "tick": 2250,
+      "type": "assign",
+      "critter": 10,
+      "skill": "basher"
+    }
+  ]
+}

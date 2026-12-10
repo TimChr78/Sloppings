@@ -1,0 +1,49 @@
+{
+  "id": "forest-09",
+  "name": "Twin Chasms",
+  "world": "forest",
+  "tier": "wild",
+  "width": 1600,
+  "height": 640,
+  "seed": 9,
+  "total": 20,
+  "required": 17,
+  "releaseRate": 42,
+  "timeLimit": 320,
+  "skills": { "miner": 2, "builder": 4, "blocker": 1, "bomber": 1 },
+  "terrain": [
+    { "op": "rect", "mat": "steel", "x": 0, "y": 0, "w": 24, "h": 540 },
+    { "op": "rect", "mat": "steel", "x": 1576, "y": 0, "w": 24, "h": 540 },
+    { "op": "rect", "mat": "rock", "x": 0, "y": 540, "w": 1600, "h": 100 },
+    { "op": "rect", "mat": "soil", "x": 24, "y": 380, "w": 491, "h": 160 },
+    { "op": "rect", "mat": "rock", "x": 24, "y": 462, "w": 596, "h": 78 },
+    { "op": "rect", "mat": "soil", "x": 515, "y": 452, "w": 105, "h": 14 },
+    { "op": "rect", "mat": "rock", "x": 710, "y": 424, "w": 866, "h": 116 },
+    { "op": "rect", "mat": "soil", "x": 710, "y": 412, "w": 120, "h": 18 },
+    { "op": "rect", "mat": "soil", "x": 830, "y": 412, "w": 64, "h": 24, "erase": true },
+    { "op": "rect", "mat": "rock", "x": 830, "y": 424, "w": 64, "h": 14, "erase": true },
+    { "op": "rect", "mat": "soil", "x": 894, "y": 396, "w": 682, "h": 34 },
+    { "op": "ellipse", "mat": "soil", "cx": 1240, "cy": 426, "rx": 240, "ry": 14 }
+  ],
+  "objects": [
+    { "type": "entrance", "x": 200, "y": 324 },
+    { "type": "exit", "x": 1420, "y": 368, "w": 24, "h": 28 },
+    { "type": "fire", "x": 420, "y": 356, "w": 86, "h": 24 },
+    { "type": "water", "x": 620, "y": 502, "w": 90, "h": 38 },
+    { "type": "trap", "x": 850, "y": 418, "w": 24, "h": 20, "cooldown": 1 }
+  ],
+  "camera": { "x": 0, "y": 190 },
+  "decor": [
+    { "name": "fern", "x": 100, "y": 380, "h": 28 },
+    { "name": "log", "x": 300, "y": 380, "h": 22 },
+    { "name": "mushrooms", "x": 584, "y": 452, "h": 12, "front": true },
+    { "name": "crystal", "x": 775, "y": 412, "h": 20 },
+    { "name": "lantern", "x": 1040, "y": 396, "h": 36 },
+    { "name": "crystal", "x": 1260, "y": 396, "h": 22 },
+    { "name": "fern", "x": 1510, "y": 396, "h": 28, "flip": true },
+    { "name": "cliff-corner-r1", "x": 513, "y": 432, "h": 54 },
+    { "name": "cliff-wall-mid", "x": 618, "y": 536, "h": 84 },
+    { "name": "cliff-corner-l", "x": 712, "y": 460, "h": 50 },
+    { "name": "cliff-wall-mid", "x": 712, "y": 536, "h": 76, "flip": true }
+  ]
+}

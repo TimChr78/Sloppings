@@ -37,7 +37,9 @@ export type SoundName =
   | 'trap'
   | 'fell-out'
   | 'dig'
-  | 'bash';
+  | 'bash'
+  | 'float'
+  | 'shrug';
 
 /** Effects the simulation reports to the renderer and audio. Never read back by the simulation. */
 export type SimEvent =
@@ -263,7 +265,10 @@ export class Critter {
   }
 
   private stepFall(host: CritterHost): void {
-    if (this.state === 'fall' && this.floater && this.age >= C.FLOAT_OPEN_TICKS) this.setState('float');
+    if (this.state === 'fall' && this.floater && this.age >= C.FLOAT_OPEN_TICKS) {
+      this.setState('float');
+      host.emit({ type: 'sound', name: 'float', x: this.x, y: this.y });
+    }
     const speed = this.state === 'float' ? C.FLOAT_SPEED : C.FALL_SPEED;
     if (!this.fallBy(host.terrain, speed)) return;
     if (!this.floater && this.y - this.fallStartY > C.SPLAT_HEIGHT) {
@@ -377,7 +382,10 @@ export class Critter {
       }
       this.x = nx;
       this.y = ny;
-      if (this.planks >= C.PLANKS_PER_BUILD) this.setState('shrug');
+      if (this.planks >= C.PLANKS_PER_BUILD) {
+        this.setState('shrug');
+        host.emit({ type: 'sound', name: 'shrug', x: this.x, y: this.y });
+      }
     }
   }
 
