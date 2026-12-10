@@ -36,6 +36,8 @@ as in the **File** line, and tick them off.
 | 26 | Critter hand variants | ✅ received (`critter-hands.png` 1500×1000); scaled & rotated onto the near/far wrist joints for fists (Basher & tool grips) and open halt palms (Blocker, Shrug, Hoist) |
 | 27 | Permanent skill gear (Climber & Floater) | ✅ received (`critter-skill-gear.png` 1500×1000); aligned onto `torso` so Climbers wear the coiled rope/chalk bag and Floaters carry the strapped umbrella until deployed |
 | 28 | Front-facing Blocker (optional) | ✅ received (`critter-blocker-front.png` 2000×1000, 3 frames); boot-midpoint aligned to match rig height, counter-flipped so the chest STOP badge always reads cleanly |
+| 29 | Vertical cliff trim & root buttresses | ✅ received (`forest-cliff-trim.png` 2000×1125, 6 pieces); cut edges feathered & packed into `forest/objects.png` as `decor-cliff-*`, layered over terrain and behind critters with automatic dig-out dissolve |
+| 30 | Foreground silhouette framing | ✅ received (`forest-fg-framing.png` 2000×1125, 6 soft-bokeh pieces); packed into `forest/foreground.png` for a gently swaying foreground parallax layer |
 
 Sources live in `art/source/` (git-ignored for now) and are processed by `tools/process_art.py`.
 Lower resolutions than the specs below are fine for now; the pipeline accepts any size.

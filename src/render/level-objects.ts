@@ -221,6 +221,12 @@ function getGroundShadowTexture(): Texture {
   return shadowTex;
 }
 
+interface TrimPiece {
+  sprite: Sprite;
+  /** World points inside the cliff behind this trim; if all are dug away, the trim fades out. */
+  probes: [number, number][];
+}
+
 /**
  * Draws a level's entrances and exits from the forest object art (`back`,
  * meant to sit behind the terrain so bases sink into the ground) and
@@ -229,6 +235,8 @@ function getGroundShadowTexture(): Texture {
 export class LevelObjectsView {
   readonly back = new Container();
   readonly front = new Graphics();
+  /** Cliff-edge trim (mossy walls, overhanging root corners, buttresses) layered over terrain and behind critters. */
+  readonly terrainTrim = new Container();
   private readonly entrances: EntranceView[] = [];
   private readonly exits: ExitView[] = [];
   private readonly traps: TrapView[] = [];
@@ -242,6 +250,7 @@ export class LevelObjectsView {
   private readonly fires: FireView[] = [];
   private readonly glows: GlowLight[] = [];
   private readonly sways: SwayDecor[] = [];
+  private readonly trims: TrimPiece[] = [];
   private time = 0;
 
   constructor(
@@ -309,13 +318,34 @@ export class LevelObjectsView {
     const w = k * a.w;
     const sx = ((d.flip ? -1 : 1) * w) / s.texture.width;
     s.scale.set(sx, h / s.texture.height);
-    // Sink the base a little so it meets uneven ground.
-    s.position.set(d.x, d.y + 2);
-    const target = d.front ? this.decorFront : this.back;
-    if (d.name !== 'swing' && d.name !== 'bridge') {
+    const isCliff = d.name.startsWith('cliff-');
+    // Sink the base a little so grounded props meet uneven terrain; cliff trim sits flush at its placed coordinate.
+    s.position.set(d.x, isCliff ? d.y : d.y + 2);
+    const target = isCliff ? this.terrainTrim : d.front ? this.decorFront : this.back;
+    if (!isCliff && d.name !== 'swing' && d.name !== 'bridge') {
       this.addGroundShadow(target, d.x, d.y, w * (d.name === 'lantern' ? 0.55 : 0.85), d.name === 'fern' ? 0.36 : 0.52);
     }
     target.addChild(s);
+    if (isCliff) {
+      // Probe inside the attachment side of the cliff trim so if a player digs/explodes the cliff away, it dissolves cleanly.
+      const attachRight = d.name === 'cliff-corner-l' || d.name === 'cliff-base';
+      const side = (attachRight ? 1 : -1) * (d.flip ? -1 : 1);
+      const frac = d.name === 'cliff-base' ? 0.45 : 0.28;
+      const px = Math.round(d.x + side * w * frac);
+      this.trims.push({
+        sprite: s,
+        probes:
+          d.name === 'cliff-base'
+            ? [
+                [px, Math.round(d.y - h * 0.25)],
+                [px, Math.round(d.y - h * 0.55)],
+              ]
+            : [
+                [px, Math.round(d.y - h * 0.35)],
+                [px, Math.round(d.y - h * 0.68)],
+              ],
+      });
+    }
     if (d.name === 'fern') {
       this.sways.push({ sprite: s, baseScaleX: sx, phase: d.x * 0.07, speed: 1.5, ampDeg: 2.1 });
     }
@@ -517,6 +547,15 @@ export class LevelObjectsView {
     for (const sw of this.sways) {
       sw.sprite.angle = sw.ampDeg * Math.sin(t * sw.speed + sw.phase);
     }
+    if (world.terrain) {
+      for (const tr of this.trims) {
+        const supported = tr.probes.some(([px, py]) => world.terrain.isSolid(px, py));
+        const want = supported ? 1 : 0;
+        if (tr.sprite.alpha !== want) {
+          tr.sprite.alpha = Math.max(0, Math.min(1, tr.sprite.alpha + (want - tr.sprite.alpha) * Math.min(1, dt * 8)));
+        }
+      }
+    }
     for (const l of this.glows) {
       const wave = 1 + l.amp * (0.65 * Math.sin(t * l.speed + l.phase) + 0.35 * Math.sin(t * l.speed * 2.3 + l.phase));
       const flare = l.exit ? l.exit.glow : 0;
@@ -564,6 +603,7 @@ export class LevelObjectsView {
 
   destroy(): void {
     this.back.destroy({ children: true });
+    this.terrainTrim.destroy({ children: true });
     this.decorFront.destroy({ children: true });
     this.hazards.destroy({ children: true });
     this.lights.destroy({ children: true });

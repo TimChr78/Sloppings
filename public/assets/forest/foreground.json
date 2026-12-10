@@ -1,0 +1,158 @@
+{
+ "frames": {
+  "fg-top-right": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 574,
+    "h": 401
+   },
+   "sourceSize": {
+    "w": 574,
+    "h": 401
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 574,
+    "h": 401
+   },
+   "art": {
+    "w": 765,
+    "h": 535,
+    "sheetX": 1235,
+    "sheetY": 0
+   }
+  },
+  "fg-top-left": {
+   "frame": {
+    "x": 576,
+    "y": 0,
+    "w": 562,
+    "h": 387
+   },
+   "sourceSize": {
+    "w": 562,
+    "h": 387
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 562,
+    "h": 387
+   },
+   "art": {
+    "w": 749,
+    "h": 516,
+    "sheetX": 0,
+    "sheetY": 0
+   }
+  },
+  "fg-bot-left": {
+   "frame": {
+    "x": 1140,
+    "y": 0,
+    "w": 435,
+    "h": 374
+   },
+   "sourceSize": {
+    "w": 435,
+    "h": 374
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 435,
+    "h": 374
+   },
+   "art": {
+    "w": 580,
+    "h": 499,
+    "sheetX": 0,
+    "sheetY": 626
+   }
+  },
+  "fg-bot-right": {
+   "frame": {
+    "x": 1577,
+    "y": 0,
+    "w": 444,
+    "h": 351
+   },
+   "sourceSize": {
+    "w": 444,
+    "h": 351
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 444,
+    "h": 351
+   },
+   "art": {
+    "w": 592,
+    "h": 468,
+    "sheetX": 1408,
+    "sheetY": 657
+   }
+  },
+  "fg-top-mid": {
+   "frame": {
+    "x": 0,
+    "y": 403,
+    "w": 525,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 525,
+    "h": 256
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 525,
+    "h": 256
+   },
+   "art": {
+    "w": 700,
+    "h": 342,
+    "sheetX": 648,
+    "sheetY": 201
+   }
+  },
+  "fg-bot-mid": {
+   "frame": {
+    "x": 527,
+    "y": 403,
+    "w": 631,
+    "h": 208
+   },
+   "sourceSize": {
+    "w": 631,
+    "h": 208
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 631,
+    "h": 208
+   },
+   "art": {
+    "w": 841,
+    "h": 278,
+    "sheetX": 579,
+    "sheetY": 799
+   }
+  }
+ },
+ "meta": {
+  "image": "foreground.png",
+  "size": {
+   "w": 2048,
+   "h": 1024
+  },
+  "scale": "1",
+  "artScale": 0.75,
+  "format": "RGBA8888"
+ }
+}

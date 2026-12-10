@@ -7,6 +7,7 @@ import { Atlas } from '../render/atlas';
 import { Backdrop } from '../render/backdrop';
 import { poseCritter } from '../render/critter-anims';
 import { CritterRig, loadCritterAtlas, RIG_HEIGHT, setCritterDetail } from '../render/critter-rig';
+import { Foreground } from '../render/foreground';
 import { Fx } from '../render/fx';
 import { LevelObjectsView } from '../render/level-objects';
 import { TerrainRenderer } from '../render/terrain-renderer';
@@ -54,6 +55,7 @@ export class GameView {
   private readonly rigs = new Map<number, CritterRig>();
   private terrainView: TerrainRenderer | null = null;
   private backdrop: Backdrop | null = null;
+  private foreground: Foreground | null = null;
   private loadToken = 0;
   private acc = 0;
   private renderTime = 0;
@@ -105,6 +107,9 @@ export class GameView {
     this.backdrop?.destroy();
     this.backdrop = new Backdrop(style.backdrop);
     this.app.stage.addChildAt(this.backdrop.container, 0);
+    this.foreground?.destroy();
+    this.foreground = style.foreground ? new Foreground(style.foreground) : null;
+    if (this.foreground) this.app.stage.addChild(this.foreground.container);
     this.objects?.destroy();
     this.objects = new LevelObjectsView(style.objects, this.world, style);
     this.fx?.destroy();
@@ -113,6 +118,7 @@ export class GameView {
       this.objects.back,
       this.terrainView.container,
       this.objects.front,
+      this.objects.terrainTrim,
       this.crittersLayer,
       this.objects.hazards,
       this.objects.decorFront,
@@ -177,17 +183,16 @@ export class GameView {
     this.drawCritters(alpha);
     this.layer.scale.set(this.zoom);
     this.layer.position.set(-this.camX * this.zoom, -this.camY * this.zoom);
-    this.backdrop?.update(
-      {
-        x: this.camX,
-        y: this.camY,
-        zoom: this.zoom,
-        maxY: this.maxCamY(),
-        screenW: this.app.screen.width,
-        screenH: this.app.screen.height,
-      },
-      fxDt,
-    );
+    const cam = {
+      x: this.camX,
+      y: this.camY,
+      zoom: this.zoom,
+      maxY: this.maxCamY(),
+      screenW: this.app.screen.width,
+      screenH: this.app.screen.height,
+    };
+    this.backdrop?.update(cam, fxDt);
+    this.foreground?.update(cam, fxDt);
   }
 
   private feedPlayback(): void {

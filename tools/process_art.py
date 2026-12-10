@@ -127,6 +127,27 @@ FOREST_DECOR = {
     "lantern": (1130, 555, 1500, 1060),
     "mushrooms": (1545, 715, 1915, 1065),
 }
+# Vertical cliff trim & root buttresses (forest-cliff-trim.png): name -> (box, feather_sides).
+# Flat cut edges are softly feathered so each trim piece melts seamlessly into rock/soil cliffs.
+FOREST_CLIFF_TRIM = {
+    "cliff-corner-r1": ((90, 40, 580, 580), ("left", "top")),
+    "cliff-corner-r2": ((90, 610, 570, 1080), ("left", "top", "bottom")),
+    "cliff-wall-tall": ((650, 120, 1015, 1080), ("left", "top", "bottom")),
+    "cliff-wall-mid": ((1110, 310, 1420, 1010), ("left", "top")),
+    "cliff-corner-l": ((1410, 45, 1910, 580), ("right", "top")),
+    "cliff-base": ((1330, 630, 1910, 1080), ("right", "bottom")),
+}
+# Foreground dark silhouette framing (forest-fg-framing.png): soft-bokeh canopy branches & ground ferns.
+# Extracted by connected components in row-major order (top row L/M/R, bottom row L/M/R) so overlapping
+# bounding boxes never clip or bleed into neighbouring pieces.
+FOREST_FG_NAMES = [
+    "fg-top-left",
+    "fg-top-mid",
+    "fg-top-right",
+    "fg-bot-left",
+    "fg-bot-mid",
+    "fg-bot-right",
+]
 
 # HUD kit: name -> box. Icons are one row along the bottom.
 HUD_PIECES = {
@@ -286,8 +307,29 @@ def blobs(img: np.ndarray, box: tuple[int, int, int, int], min_area: int, floor:
     return sorted(out, key=lambda p: -p[0].shape[0] * p[0].shape[1])
 
 
+def feather_edges(img: np.ndarray, sides: tuple[str, ...], px: int = 18) -> np.ndarray:
+    """Feathers straight cut edges of a cliff-trim sprite so it blends seamlessly onto terrain."""
+    out = img.copy()
+    h, w = out.shape[:2]
+    a = out[..., 3].astype(np.float32)
+    for side in sides:
+        n = min(px, w if side in ("left", "right") else h)
+        ramp = np.linspace(0.0, 1.0, n, dtype=np.float32)
+        ramp = ramp * ramp * (3.0 - 2.0 * ramp)
+        if side == "left":
+            a[:, :n] *= ramp[None, :]
+        elif side == "right":
+            a[:, w - n :] *= ramp[::-1][None, :]
+        elif side == "top":
+            a[:n, :] *= ramp[:, None]
+        elif side == "bottom":
+            a[h - n :, :] *= ramp[::-1, None]
+    out[..., 3] = np.clip(a + 0.5, 0, 255).astype(np.uint8)
+    return out
+
+
 def forest_objects() -> None:
-    """Entrance, exit arch (plus a mask of its opening) and portal vortex, at full resolution."""
+    """Entrance, exit arch (plus a mask of its opening), portal vortex, traps, decor and cliff trim."""
     pieces: dict[str, tuple[np.ndarray, int, int]] = {}
     ent = np.asarray(Image.open(SRC / "forest-entrance.png").convert("RGBA"))
     for name, box in ENTRANCE_BOXES.items():
@@ -318,7 +360,46 @@ def forest_objects() -> None:
     decor = np.asarray(Image.open(SRC / "forest-props.png").convert("RGBA"))
     for name, box in FOREST_DECOR.items():
         pieces[f"decor-{name}"] = cut(decor, box, 400, name not in ("crystal", "lantern"))
+    if (SRC / "forest-cliff-trim.png").exists():
+        trim = np.asarray(Image.open(SRC / "forest-cliff-trim.png").convert("RGBA"))
+        for name, (box, sides) in FOREST_CLIFF_TRIM.items():
+            img, sx, sy = cut(trim, box, 120, False)
+            pieces[f"decor-{name}"] = (feather_edges(img, sides, px=22), sx, sy)
     pack_atlas(pieces, 0.6, OUT / "forest", "objects", width=2048)
+
+
+def forest_foreground() -> None:
+    """Packs soft-bokeh foreground canopy branches and bottom ferns into a separate parallax atlas."""
+    if not (SRC / "forest-fg-framing.png").exists():
+        return
+    sheet = np.asarray(Image.open(SRC / "forest-fg-framing.png").convert("RGBA"))
+    # Preserve delicate low-alpha bokeh edges (floor=4) and separate the 6 pieces by connected
+    # components so neighbouring branches/ferns whose bounding boxes overlap never bleed into each other.
+    a = sheet[..., 3].copy()
+    a[a < 4] = 0
+    lab, n = ndimage.label(a > 0)
+    objs = ndimage.find_objects(lab)
+    comps: list[tuple[int, int, slice, slice, int]] = []
+    h_mid = sheet.shape[0] // 2
+    for idx, sl in enumerate(objs, start=1):
+        if sl is None:
+            continue
+        mask = lab[sl] == idx
+        if int(mask.sum()) < 10_000:
+            continue
+        cy = (sl[0].start + sl[0].stop) // 2
+        cx = (sl[1].start + sl[1].stop) // 2
+        comps.append((0 if cy < h_mid else 1, cx, sl[0], sl[1], idx))
+    comps.sort(key=lambda item: (item[0], item[1]))
+    if len(comps) != len(FOREST_FG_NAMES):
+        raise SystemExit(f"expected {len(FOREST_FG_NAMES)} foreground pieces, found {len(comps)}")
+    pieces: dict[str, tuple[np.ndarray, int, int]] = {}
+    for name, (_, _, sy, sx, idx) in zip(FOREST_FG_NAMES, comps):
+        sub = sheet[sy, sx].copy()
+        mask = (lab[sy, sx] == idx) & (sub[..., 3] >= 4)
+        sub[~mask] = 0
+        pieces[name] = (sub, int(sx.start), int(sy.start))
+    pack_atlas(pieces, 0.75, OUT / "forest", "foreground", width=2048)
 
 
 def plank() -> None:
@@ -660,6 +741,8 @@ def main() -> None:
     critter_atlas()
     print("forest objects")
     forest_objects()
+    print("forest foreground")
+    forest_foreground()
     print("effects")
     fx_atlas()
     print("hud")

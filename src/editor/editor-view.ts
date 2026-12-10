@@ -134,7 +134,15 @@ export class EditorView {
   private restack(): void {
     this.world.removeChildren();
     if (this.objects && this.terrainView) {
-      this.world.addChild(this.objects.back, this.terrainView.container, this.objects.front, this.objects.hazards, this.objects.decorFront, this.objects.lights);
+      this.world.addChild(
+        this.objects.back,
+        this.terrainView.container,
+        this.objects.front,
+        this.objects.terrainTrim,
+        this.objects.hazards,
+        this.objects.decorFront,
+        this.objects.lights,
+      );
     }
   }
 
