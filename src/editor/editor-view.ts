@@ -173,7 +173,7 @@ export class EditorView {
     this.overlay.position.set(-this.camX * z, -this.camY * z);
     this.labels.position.set(-this.camX * z, -this.camY * z);
     const { width: sw, height: sh } = this.app.screen;
-    this.backdrop.update({ x: this.camX, y: this.camY, zoom: z, maxY: Math.max(0, level.height - sh / z), screenW: sw, screenH: sh });
+    this.backdrop.update({ x: this.camX, y: this.camY, zoom: z, maxY: Math.max(0, level.height - sh / z), screenW: sw, screenH: sh }, dt);
     this.terrainView?.setTime(this.time);
     if (this.fakeWorld) this.objects?.update(this.fakeWorld, dt);
 

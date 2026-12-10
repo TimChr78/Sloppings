@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Texture, TilingSprite } from 'pixi.js';
+import { Container, Geometry, Graphics, Mesh, Shader, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { BODY_H, FIRST_RELEASE_TICKS } from '../sim/constants';
 import type { Decor } from '../sim/level';
 import type { World } from '../sim/world';
@@ -28,8 +28,6 @@ const TRAP_SENSE = 34;
 const WATER_REPEAT = 200;
 /** Surface strip: the surface line's row, and the strip's height, in texture px. */
 const WATER_LINE = 112;
-/** Opacity of the water body, so the pit behind shows faintly. */
-const WATER_BODY_ALPHA = 0.85;
 
 /** Fire (#23): sim px per repeat of the 1024 px strips, and flame frames per second. */
 const FIRE_REPEAT = 150;
@@ -48,10 +46,77 @@ interface FireView {
 
 interface WaterView {
   surface: TilingSprite;
-  body: TilingSprite;
+  bodyShader: Shader;
   x: number;
   y: number;
 }
+
+interface SwayDecor {
+  sprite: Sprite;
+  baseScaleX: number;
+  phase: number;
+  speed: number;
+  ampDeg: number;
+}
+
+const WATER_VERTEX = /* glsl */ `
+in vec2 aPosition;
+in vec2 aUV;
+out vec2 vUV;
+out vec2 vWorld;
+uniform mat3 uProjectionMatrix;
+uniform mat3 uWorldTransformMatrix;
+uniform mat3 uTransformMatrix;
+void main() {
+  mat3 mvp = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
+  gl_Position = vec4((mvp * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
+  vUV = aUV;
+  vWorld = aPosition;
+}`;
+
+const WATER_FRAGMENT = /* glsl */ `
+in vec2 vUV;
+in vec2 vWorld;
+out vec4 finalColor;
+uniform sampler2D uBody;
+uniform vec2 uSize;    // pool width, height in sim px
+uniform float uRepeat; // sim px per horizontal repeat
+uniform float uTime;
+
+void main() {
+  float depth = clamp(vUV.y, 0.0, 1.0);
+  // Gentle underwater wave ripple, strongest near the sunlit surface.
+  float wave = sin(vWorld.x * 0.075 + depth * 5.0 - uTime * 2.1) * 0.008
+             + sin(vWorld.x * 0.14 - depth * 7.0 + uTime * 1.6) * 0.004;
+  vec2 texUV = vec2((vWorld.x - uTime * 3.2) / uRepeat + wave * (1.0 - depth * 0.45), clamp(depth * 0.96 + 0.02, 0.01, 0.99));
+  vec3 col = texture(uBody, texUV).rgb;
+
+  // Dappled animated forest caustics shimmering in the upper half of the pool.
+  float c1 = sin(vWorld.x * 0.13 + uTime * 1.9 + sin(depth * 6.0 - uTime * 1.1) * 1.2);
+  float c2 = sin(vWorld.x * 0.21 - uTime * 1.4 + depth * 4.5);
+  float caustic = pow(max(0.0, c1 * c2), 2.2) * (1.0 - smoothstep(0.05, 0.72, depth));
+  col += vec3(0.18, 0.34, 0.30) * caustic * 0.85;
+
+  // Sunlit turquoise upper sheen deepening into shadowy forest-teal near the rocky basin floor.
+  col *= mix(vec3(1.06, 1.10, 1.06), vec3(0.56, 0.68, 0.72), smoothstep(0.0, 1.0, depth));
+
+  // Soft shoreline & basin contact darkening so the water settles naturally into its rock pit.
+  float pxX = vUV.x * uSize.x;
+  float pxY = depth * uSize.y;
+  float sideDist = min(pxX, uSize.x - pxX);
+  float botDist = uSize.y - pxY;
+  float basinAO = smoothstep(0.0, 10.0, sideDist) * smoothstep(0.0, 8.0, botDist);
+  col *= mix(0.62, 1.0, basinAO);
+
+  // Subtle top meniscus highlight just beneath the foam strip.
+  float topGlow = (1.0 - smoothstep(0.0, 5.0, pxY)) * 0.16;
+  col += vec3(0.35, 0.55, 0.50) * topGlow;
+
+  // Semi-transparent so submerged rock shows faintly; softly feathered right at the bottom/side rim.
+  float edgeFeather = smoothstep(0.0, 2.5, sideDist) * smoothstep(0.0, 3.0, botDist);
+  float alpha = mix(0.80, 0.90, depth) * mix(0.65, 1.0, edgeFeather);
+  finalColor = vec4(col * alpha, alpha);
+}`;
 
 interface EntranceView {
   node: Container;
@@ -138,6 +203,24 @@ function getGlowTexture(): Texture {
   return glowTex;
 }
 
+let shadowTex: Texture | null = null;
+/** Soft elliptical contact shadow texture, shared across grounded forest props and landmarks. */
+function getGroundShadowTexture(): Texture {
+  if (shadowTex) return shadowTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 24;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 12, 2, 32, 12, 30);
+  g.addColorStop(0, 'rgba(6, 12, 8, 0.65)');
+  g.addColorStop(0.55, 'rgba(6, 12, 8, 0.30)');
+  g.addColorStop(1, 'rgba(6, 12, 8, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 24);
+  shadowTex = Texture.from(c);
+  return shadowTex;
+}
+
 /**
  * Draws a level's entrances and exits from the forest object art (`back`,
  * meant to sit behind the terrain so bases sink into the ground) and
@@ -158,6 +241,7 @@ export class LevelObjectsView {
   private readonly pools: WaterView[] = [];
   private readonly fires: FireView[] = [];
   private readonly glows: GlowLight[] = [];
+  private readonly sways: SwayDecor[] = [];
   private time = 0;
 
   constructor(
@@ -201,6 +285,16 @@ export class LevelObjectsView {
     this.glows.push({ sprite: s, baseAlpha: alpha, baseSX: sx, baseSY: sy, speed, amp, phase, exit });
   }
 
+  private addGroundShadow(parent: Container, x: number, y: number, w: number, alpha = 0.52): void {
+    const sh = new Sprite(getGroundShadowTexture());
+    sh.anchor.set(0.5, 0.5);
+    sh.width = w;
+    sh.height = Math.max(4, w * 0.24);
+    sh.position.set(x, y + 1);
+    sh.alpha = alpha;
+    parent.addChild(sh);
+  }
+
   private addDecor(d: Decor): void {
     const frame = `decor-${d.name}`;
     if (!this.atlas.has(frame)) {
@@ -212,10 +306,19 @@ export class LevelObjectsView {
     s.anchor.set(0.5, 1);
     const k = d.h ? d.h / a.h : OBJ_SCALE;
     const h = k * a.h;
-    s.scale.set(((d.flip ? -1 : 1) * k * a.w) / s.texture.width, h / s.texture.height);
+    const w = k * a.w;
+    const sx = ((d.flip ? -1 : 1) * w) / s.texture.width;
+    s.scale.set(sx, h / s.texture.height);
     // Sink the base a little so it meets uneven ground.
     s.position.set(d.x, d.y + 2);
-    (d.front ? this.decorFront : this.back).addChild(s);
+    const target = d.front ? this.decorFront : this.back;
+    if (d.name !== 'swing' && d.name !== 'bridge') {
+      this.addGroundShadow(target, d.x, d.y, w * (d.name === 'lantern' ? 0.55 : 0.85), d.name === 'fern' ? 0.36 : 0.52);
+    }
+    target.addChild(s);
+    if (d.name === 'fern') {
+      this.sways.push({ sprite: s, baseScaleX: sx, phase: d.x * 0.07, speed: 1.5, ampDeg: 2.1 });
+    }
     // Soft additive light pools for emissive forest decorations.
     if (d.name === 'lantern') {
       const lx = d.x + (d.flip ? -h * 0.14 : h * 0.14);
@@ -229,20 +332,36 @@ export class LevelObjectsView {
 
   private addWater(art: WaterArt, x: number, y: number, w: number, h: number): void {
     const k = WATER_REPEAT / art.body.width;
-    // The body fills the pool, its light-to-dark gradient stretched to the pool's depth.
-    const top = Math.min(4, h / 2);
-    const body = new TilingSprite({ texture: art.body, width: w, height: h - top });
-    body.position.set(x, y + top);
-    body.tileScale.set(k, (h - top) / art.body.height);
-    body.alpha = WATER_BODY_ALPHA;
-    insetY(body);
-    // The surface strip's line sits on the pool's top; its foam and spray reach above it.
+    // Animated caustic water-body shader with wave distortion, depth gradient and soft rock-basin edges.
+    const top = Math.min(3, h / 2);
+    const by = y + top;
+    const bh = Math.max(1, h - top);
+    const geometry = new Geometry({
+      attributes: {
+        aPosition: new Float32Array([x, by, x + w, by, x + w, by + bh, x, by + bh]),
+        aUV: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
+      },
+      indexBuffer: [0, 1, 2, 0, 2, 3],
+    });
+    const bodyShader = Shader.from({
+      gl: { vertex: WATER_VERTEX, fragment: WATER_FRAGMENT },
+      resources: {
+        uBody: art.body.source,
+        waterUniforms: {
+          uSize: { value: [w, bh], type: 'vec2<f32>' },
+          uRepeat: { value: WATER_REPEAT, type: 'f32' },
+          uTime: { value: 0, type: 'f32' },
+        },
+      },
+    });
+    const body = new Mesh({ geometry, shader: bodyShader });
+    // The surface strip's line sits on the pool's top; its foam and lily pads reach above it.
     const above = WATER_LINE * k;
     const surface = new TilingSprite({ texture: art.surface, width: w, height: Math.min(art.surface.height * k, above + h) });
     surface.position.set(x, y - above);
     surface.tileScale.set(k);
     this.hazards.addChild(body, surface);
-    this.pools.push({ surface, body, x, y });
+    this.pools.push({ surface, bodyShader, x, y });
   }
 
   private addFire(art: FireArt, x: number, y: number, w: number, h: number): void {
@@ -341,6 +460,7 @@ export class LevelObjectsView {
     const arch = this.atlas.sheetSprite('exit-arch');
     inner.addChild(mask, vortex, arch);
     node.addChild(inner);
+    this.addGroundShadow(this.back, x, floorY, 82, 0.56);
     this.back.addChild(node);
     const ev: ExitView = { node, vortex, base, glow: 0 };
     this.exits.push(ev);
@@ -389,10 +509,13 @@ export class LevelObjectsView {
       f.frames.forEach((s, j) => (s.alpha = j === i ? 1 - blend : j === (i + 1) % 4 ? blend : 0));
     }
     for (const p of this.pools) {
-      // Tile from world x so neighbouring pools line up; surface and body drift apart slowly.
+      // Tile from world x so neighbouring pools line up; surface drifts gently while body ripples & shimmers.
       p.surface.tilePosition.x = -p.x + t * 7;
-      p.body.tilePosition.x = -p.x - t * 3;
       p.surface.y = p.y - WATER_LINE * p.surface.tileScale.y + 0.6 * Math.sin(t * 1.4);
+      p.bodyShader.resources.waterUniforms.uniforms.uTime = t;
+    }
+    for (const sw of this.sways) {
+      sw.sprite.angle = sw.ampDeg * Math.sin(t * sw.speed + sw.phase);
     }
     for (const l of this.glows) {
       const wave = 1 + l.amp * (0.65 * Math.sin(t * l.speed + l.phase) + 0.35 * Math.sin(t * l.speed * 2.3 + l.phase));

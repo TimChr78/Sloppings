@@ -108,7 +108,7 @@ export class GameView {
     this.objects?.destroy();
     this.objects = new LevelObjectsView(style.objects, this.world, style);
     this.fx?.destroy();
-    this.fx = new Fx(fxAtlas, this.world.terrain);
+    this.fx = new Fx(fxAtlas, this.world.terrain, this.world.level.objects);
     this.layer.addChild(
       this.objects.back,
       this.terrainView.container,
@@ -177,14 +177,17 @@ export class GameView {
     this.drawCritters(alpha);
     this.layer.scale.set(this.zoom);
     this.layer.position.set(-this.camX * this.zoom, -this.camY * this.zoom);
-    this.backdrop?.update({
-      x: this.camX,
-      y: this.camY,
-      zoom: this.zoom,
-      maxY: this.maxCamY(),
-      screenW: this.app.screen.width,
-      screenH: this.app.screen.height,
-    });
+    this.backdrop?.update(
+      {
+        x: this.camX,
+        y: this.camY,
+        zoom: this.zoom,
+        maxY: this.maxCamY(),
+        screenW: this.app.screen.width,
+        screenH: this.app.screen.height,
+      },
+      fxDt,
+    );
   }
 
   private feedPlayback(): void {

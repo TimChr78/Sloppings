@@ -1,5 +1,6 @@
 import { Container, Sprite } from 'pixi.js';
 import type { SimEvent } from '../sim/critter';
+import type { LevelObject } from '../sim/level';
 import { MAT } from '../sim/materials';
 import type { Terrain } from '../sim/terrain';
 import type { Atlas } from './atlas';
@@ -76,11 +77,14 @@ export class Fx {
   private readonly fireflies: Firefly[] = [];
   private readonly f: Record<(typeof FX_NAMES)[number], string[]>;
   private leafTimer = 0;
+  private moteTimer = 0;
+  private ambientTimer = 0;
   private time = 0;
 
   constructor(
     private readonly atlas: Atlas,
     private readonly terrain: Terrain,
+    private readonly objects: readonly LevelObject[] = [],
   ) {
     this.f = Object.fromEntries(FX_NAMES.map((n) => [n, atlas.list(`${n}-`)])) as Fx['f'];
     this.glowLayer.blendMode = 'add';
@@ -166,6 +170,8 @@ export class Fx {
     }
     this.updateFireflies(view);
     this.leaves(dt, view);
+    this.dustMotes(dt, view);
+    this.objectAmbience(dt, view);
   }
 
   private move(p: Particle, dt: number): void {
@@ -305,6 +311,94 @@ export class Fx {
       sway: rand(10, 18),
       lands: true,
     });
+  }
+
+  /** Sunlit forest pollen/dust motes drifting slowly down-right along the top-left sunbeams. */
+  private dustMotes(dt: number, v: ViewRect): void {
+    if (dt <= 0) return;
+    this.moteTimer -= dt;
+    if (this.moteTimer > 0) return;
+    this.moteTimer = rand(0.18, 0.42);
+    const x = rand(v.x, v.x + v.w);
+    const y = rand(v.y, v.y + v.h * 0.85);
+    if (this.solid(x, y)) return;
+    this.spawn({
+      x,
+      y,
+      vx: rand(3, 8),
+      vy: rand(2, 6),
+      size0: rand(1.6, 3.2),
+      size1: rand(1.0, 2.2),
+      life: rand(2.8, 5.2),
+      fade: 0.45,
+      frame: pick(this.f.firefly),
+      sway: rand(2, 5),
+      glow: true,
+      alpha: rand(0.18, 0.34),
+    });
+  }
+
+  /** Continuous ambient embers/smoke over fire patches and gentle portal sparkles at exits. */
+  private objectAmbience(dt: number, v: ViewRect): void {
+    if (dt <= 0 || this.objects.length === 0) return;
+    this.ambientTimer -= dt;
+    if (this.ambientTimer > 0) return;
+    this.ambientTimer = rand(0.16, 0.32);
+    for (const o of this.objects) {
+      if (o.type === 'fire') {
+        if (o.x + o.w < v.x - 40 || o.x > v.x + v.w + 40) continue;
+        const ex = rand(o.x + 6, o.x + Math.max(8, o.w - 6));
+        const ey = o.y + o.h - rand(4, 14);
+        this.spawn({
+          x: ex,
+          y: ey,
+          vx: rand(-6, 6),
+          vy: -rand(16, 34),
+          drag: 0.45,
+          size0: rand(2.0, 3.6),
+          size1: 0.8,
+          life: rand(0.9, 1.7),
+          fade: 0.55,
+          frame: pick(this.f.ember),
+          sway: rand(5, 11),
+          glow: true,
+          alpha: 0.85,
+        });
+        if (Math.random() < 0.25) {
+          this.spawn({
+            x: ex,
+            y: ey - 6,
+            vx: rand(-2, 4),
+            vy: -rand(9, 15),
+            size0: 8,
+            size1: 16,
+            life: rand(1.4, 2.2),
+            fade: 0.7,
+            frame: pick(this.f.smoke),
+            upright: true,
+            alpha: 0.28,
+          });
+        }
+      } else if (o.type === 'exit' && Math.random() < 0.45) {
+        const cx = o.x + o.w / 2;
+        if (cx < v.x - 60 || cx > v.x + v.w + 60) continue;
+        this.spawn({
+          x: cx + rand(-14, 14),
+          y: o.y + o.h - rand(6, 30),
+          vx: rand(-4, 4),
+          vy: -rand(8, 18),
+          drag: 0.5,
+          size0: rand(3.5, 6),
+          size1: 1,
+          life: rand(0.8, 1.4),
+          fade: 0.55,
+          frame: pick(this.f.sparkle),
+          spin: rand(-2, 2),
+          glow: true,
+          alpha: 0.55,
+        });
+      }
+    }
   }
 
   private updateFireflies(v: ViewRect): void {
