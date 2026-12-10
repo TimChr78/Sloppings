@@ -441,6 +441,7 @@ export class LevelObjectsView {
       node.addChild(s);
       return s;
     });
+    this.addGroundShadow(this.back, x, floorY, 44, 0.54);
     this.back.addChild(node);
     this.traps.push({ index, node, frames, snapAt: -Infinity });
   }

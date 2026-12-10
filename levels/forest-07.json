@@ -1,0 +1,43 @@
+{
+  "id": "forest-07",
+  "name": "Snaptrap Hollow",
+  "world": "forest",
+  "tier": "trail",
+  "width": 1440,
+  "height": 640,
+  "seed": 7,
+  "total": 15,
+  "required": 13,
+  "releaseRate": 42,
+  "timeLimit": 260,
+  "skills": { "climber": 2, "builder": 3, "basher": 1 },
+  "terrain": [
+    { "op": "rect", "mat": "steel", "x": 0, "y": 0, "w": 24, "h": 520 },
+    { "op": "rect", "mat": "steel", "x": 1416, "y": 0, "w": 24, "h": 520 },
+    { "op": "rect", "mat": "rock", "x": 0, "y": 520, "w": 1440, "h": 120 },
+    { "op": "rect", "mat": "soil", "x": 24, "y": 440, "w": 526, "h": 80 },
+    { "op": "rect", "mat": "rock", "x": 456, "y": 340, "w": 46, "h": 100 },
+    { "op": "ellipse", "mat": "rock", "cx": 479, "cy": 344, "rx": 22, "ry": 6 },
+    { "op": "rect", "mat": "soil", "x": 550, "y": 464, "w": 120, "h": 56 },
+    { "op": "rect", "mat": "rock", "x": 670, "y": 400, "w": 746, "h": 120 },
+    { "op": "ellipse", "mat": "soil", "cx": 960, "cy": 404, "rx": 260, "ry": 16 }
+  ],
+  "objects": [
+    { "type": "entrance", "x": 240, "y": 384 },
+    { "type": "exit", "x": 1220, "y": 372, "w": 24, "h": 28 },
+    { "type": "trap", "x": 574, "y": 444, "w": 24, "h": 20, "cooldown": 1 },
+    { "type": "trap", "x": 626, "y": 444, "w": 24, "h": 20, "cooldown": 1 }
+  ],
+  "camera": { "x": 0, "y": 200 },
+  "decor": [
+    { "name": "fern", "x": 110, "y": 440, "h": 28 },
+    { "name": "lantern", "x": 360, "y": 440, "h": 36 },
+    { "name": "mushrooms", "x": 522, "y": 440, "h": 12, "front": true },
+    { "name": "log", "x": 830, "y": 400, "h": 22 },
+    { "name": "crystal", "x": 1020, "y": 400, "h": 22 },
+    { "name": "fern", "x": 1340, "y": 400, "h": 28, "flip": true },
+    { "name": "cliff-base", "x": 447, "y": 442, "h": 26 },
+    { "name": "cliff-wall-mid", "x": 506, "y": 442, "h": 92 },
+    { "name": "cliff-corner-l", "x": 672, "y": 448, "h": 48 }
+  ]
+}

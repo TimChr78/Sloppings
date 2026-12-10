@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "level": "forest-07",
+  "commands": [
+    {
+      "tick": 40,
+      "type": "assign",
+      "critter": 1,
+      "skill": "climber"
+    },
+    {
+      "tick": 603,
+      "type": "assign",
+      "critter": 1,
+      "skill": "builder"
+    },
+    {
+      "tick": 987,
+      "type": "assign",
+      "critter": 1,
+      "skill": "builder"
+    },
+    {
+      "tick": 1371,
+      "type": "assign",
+      "critter": 1,
+      "skill": "builder"
+    },
+    {
+      "tick": 1755,
+      "type": "assign",
+      "critter": 9,
+      "skill": "basher"
+    }
+  ]
+}

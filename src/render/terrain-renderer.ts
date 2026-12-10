@@ -146,15 +146,23 @@ vec3 smoothSurface(vec2 w, bool isTop) {
 }
 
 vec3 oneWayColor(vec3 rock, float m, vec2 w) {
-  // Smooth carved directional stone chevrons with a subtle animated shimmer in the allowed direction.
-  float dir = m < 5.5 ? 1.0 : -1.0;
-  float cy = abs(fract(w.y / 18.0) - 0.5) * 2.0;
-  float cx = fract((dir * w.x) / 18.0 + cy * 0.45);
-  float chev = smoothstep(0.18, 0.30, cx) * (1.0 - smoothstep(0.46, 0.58, cx));
-  float wave = 0.65 + 0.35 * sin(dir * w.x * 0.12 + uTime * 2.8);
-  vec3 baseStone = rock * vec3(0.86, 0.90, 0.96);
-  vec3 runeGlow = vec3(0.58, 0.92, 0.84) * (0.42 + 0.28 * wave);
-  return mix(baseStone, baseStone * 0.72 + runeGlow, chev * 0.85);
+  // Ancient carved forest rune-stone: discrete stacked directional arrow chevrons
+  // (< for ONEWAY_LEFT, > for ONEWAY_RIGHT) with an emerald-teal pulse traveling in the allowed direction.
+  float allowDir = m < 5.5 ? -1.0 : 1.0;
+  float ty = fract(w.y / 22.0);
+  float cy = abs(ty - 0.5) * 2.0; // 0 at arrow tip, 1 at tile edge
+  // Separate each row into a crisp individual arrow instead of a continuous vertical zig-zag.
+  float rowMask = 1.0 - smoothstep(0.62, 0.78, cy);
+  // Stagger every other row slightly so the stone reads like carved masonry.
+  float rowIdx = floor(w.y / 22.0);
+  float cx = fract((allowDir * w.x) / 22.0 + cy * 0.42 + mod(rowIdx, 2.0) * 0.5);
+  float groove = smoothstep(0.14, 0.25, cx) * (1.0 - smoothstep(0.45, 0.56, cx)) * rowMask;
+  float chev = smoothstep(0.22, 0.30, cx) * (1.0 - smoothstep(0.39, 0.47, cx)) * rowMask;
+  float wave = 0.58 + 0.42 * sin(allowDir * w.x * 0.14 - uTime * 3.2);
+  vec3 baseStone = rock * vec3(0.80, 0.88, 0.86);
+  vec3 carved = baseStone * mix(1.0, 0.44, groove * 0.88);
+  vec3 runeGlow = vec3(0.42, 0.96, 0.78) * (0.50 + 0.44 * wave);
+  return mix(carved, carved * 0.55 + runeGlow, chev * 0.95);
 }
 
 void main() {

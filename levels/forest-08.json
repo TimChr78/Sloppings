@@ -1,0 +1,39 @@
+{
+  "id": "forest-08",
+  "name": "Rune Gate",
+  "world": "forest",
+  "tier": "wild",
+  "width": 1500,
+  "height": 640,
+  "seed": 8,
+  "total": 15,
+  "required": 14,
+  "releaseRate": 45,
+  "timeLimit": 280,
+  "skills": { "climber": 2, "floater": 2, "basher": 2, "builder": 1 },
+  "terrain": [
+    { "op": "rect", "mat": "steel", "x": 0, "y": 0, "w": 24, "h": 520 },
+    { "op": "rect", "mat": "steel", "x": 1476, "y": 0, "w": 24, "h": 520 },
+    { "op": "rect", "mat": "rock", "x": 0, "y": 520, "w": 1500, "h": 120 },
+    { "op": "rect", "mat": "soil", "x": 24, "y": 430, "w": 1452, "h": 90 },
+    { "op": "rect", "mat": "oneway-left", "x": 480, "y": 248, "w": 56, "h": 182 },
+    { "op": "rect", "mat": "oneway-right", "x": 850, "y": 334, "w": 56, "h": 96 },
+    { "op": "rect", "mat": "rock", "x": 816, "y": 318, "w": 110, "h": 22 },
+    { "op": "ellipse", "mat": "soil", "cx": 871, "cy": 318, "rx": 56, "ry": 10 },
+    { "op": "poly", "mat": "rock", "points": [[1020, 430], [1075, 412], [1135, 416], [1185, 430]] }
+  ],
+  "objects": [
+    { "type": "entrance", "x": 240, "y": 374 },
+    { "type": "exit", "x": 1300, "y": 402, "w": 24, "h": 28 }
+  ],
+  "camera": { "x": 0, "y": 170 },
+  "decor": [
+    { "name": "fern", "x": 120, "y": 430, "h": 26 },
+    { "name": "lantern", "x": 380, "y": 430, "h": 36 },
+    { "name": "crystal", "x": 670, "y": 430, "h": 22 },
+    { "name": "mushrooms", "x": 760, "y": 430, "h": 12, "front": true },
+    { "name": "crystal", "x": 1100, "y": 414, "h": 24 },
+    { "name": "lantern", "x": 1210, "y": 430, "h": 34 },
+    { "name": "fern", "x": 1400, "y": 430, "h": 28, "flip": true }
+  ]
+}

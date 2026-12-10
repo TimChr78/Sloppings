@@ -286,7 +286,7 @@ export class Fx {
         const yi = Math.floor(y + dy);
         if (xi < 0 || yi < 0 || xi >= t.width || yi >= t.height) continue;
         const m = t.mat[yi * t.width + xi];
-        if (m === MAT.ROCK) rock++;
+        if (m === MAT.ROCK || m === MAT.ONEWAY_LEFT || m === MAT.ONEWAY_RIGHT) rock++;
         else if (m === MAT.SOIL) soil++;
       }
     }
