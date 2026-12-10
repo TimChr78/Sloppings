@@ -1,9 +1,35 @@
-import { TICK_RATE } from '../sim/constants';
+import { PLANKS_PER_BUILD, TICK_RATE } from '../sim/constants';
+import type { CritterState } from '../sim/critter';
 import { SKILLS, type LevelDef, type Replay, type Skill } from '../sim/level';
 import type { Progress } from '../sim/progress';
 import { makeReplay } from '../sim/replay';
 import type { World } from '../sim/world';
-import type { GameView, Speed } from './game-view';
+import type { GameView, HoverDisplay, Speed } from './game-view';
+
+const STATE_LABELS: Record<CritterState, string> = {
+  walk: 'Walker',
+  fall: 'Falling',
+  float: 'Floater',
+  climb: 'Climber',
+  hoist: 'Climbing',
+  block: 'Blocker',
+  build: 'Builder',
+  shrug: 'Done',
+  bash: 'Basher',
+  mine: 'Miner',
+  dig: 'Digger',
+  ohno: 'Oh no!',
+  splat: 'Splat',
+  drown: 'Drown',
+  burn: 'Burn',
+  exiting: 'Saved!',
+  dead: 'Dead',
+};
+
+const SPEAKER_ON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.49 4.49 0 0 0 16.5 12zm-2.5-8.77v2.06A7 7 0 0 1 19 12a7 7 0 0 1-5 6.71v2.06A9 9 0 0 0 21 12a9 9 0 0 0-7-8.77z"/></svg>';
+const SPEAKER_OFF =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm13.41 3 2.3-2.29-1.42-1.42L16 10.59l-2.29-2.3-1.42 1.42L14.59 12l-2.3 2.29 1.42 1.42L16 13.41l2.29 2.3 1.42-1.42L17.41 12z"/></svg>';
 
 const LABELS: Record<Skill, string> = {
   climber: 'Climber',
@@ -40,10 +66,14 @@ export const DEV_TOOLS = import.meta.env.DEV || new URL(location.href).searchPar
 export class Hud {
   private readonly top: HTMLElement;
   private readonly skillButtons = new Map<Skill, HTMLButtonElement>();
+  private readonly muteBtn: HTMLButtonElement;
+  private readonly nukeBtn: HTMLButtonElement;
+  private readonly hoverTag: HTMLElement;
   private readonly banner: HTMLElement;
   private readonly results: HTMLElement;
   private readonly menu: HTMLElement;
   private nukeArmedAt = 0;
+  private nukeTimer: ReturnType<typeof setTimeout> | null = null;
   /** The attempt the results panel was last filled for, so each attempt is recorded once. */
   private resultFor: World | null = null;
   /** Whether the game was paused before the level select opened over it. */
@@ -89,11 +119,19 @@ export class Hud {
       this.skillButtons.set(s, b);
     });
     const right = el('div', 'box');
+    const nukeBtn = roundButton('<span class="icon nuke"></span><span class="nuke-tip">Confirm?</span>', 'Nuke (N twice)', () => this.nuke(), 'nuke');
+    this.nukeBtn = nukeBtn;
     right.append(
-      roundButton('<span class="icon nuke"></span>', 'Nuke (N twice)', () => this.nuke(), 'nuke'),
+      nukeBtn,
       roundButton('<span class="glyph">↻</span>', 'Restart (R)', () => this.restart(), 'restart'),
     );
     bottom.append(left, skills, right);
+    const muteBtn = el('button', 'audio-btn') as HTMLButtonElement;
+    muteBtn.addEventListener('click', () => this.toggleMute());
+    this.muteBtn = muteBtn;
+    this.syncMuteButton();
+    this.hoverTag = el('div', 'hover-tag');
+    this.hoverTag.setAttribute('aria-hidden', 'true');
     const debug = el('div', 'debug-tools');
     const picker = el('select', 'level-picker') as HTMLSelectElement;
     for (const l of levels) picker.add(new Option(`${l.name} (${l.id})`, l.id));
@@ -115,9 +153,10 @@ export class Hud {
     this.menu.setAttribute('aria-label', 'Choose a level');
     const rotate = el('div', 'rotate');
     rotate.innerHTML = '<div class="rotate-icon" aria-hidden="true"></div><p>Turn your phone sideways to play</p>';
-    root.append(this.top, bottom, this.banner, this.results, this.menu);
+    root.append(this.top, muteBtn, bottom, this.hoverTag, this.banner, this.results, this.menu);
     if (DEV_TOOLS) root.append(debug);
     root.append(rotate);
+    this.view.onHover = (info) => this.updateHoverTag(info);
     this.watchOrientation();
     // Let the camera scroll the level clear of the bottom bar.
     new ResizeObserver(() => this.view.setBottomInset(window.innerHeight - bottom.getBoundingClientRect().top)).observe(bottom);
@@ -154,9 +193,49 @@ export class Hud {
     const r = w.result;
     if (r && this.resultFor !== w) this.showResults(w);
     const menuOpen = this.menu.classList.contains('show');
+    if (menuOpen || r) this.hoverTag.classList.remove('show');
     this.results.classList.toggle('show', !!r && !menuOpen);
     this.banner.classList.toggle('show', !r && v.paused && !menuOpen);
-    if (!r && v.paused) this.banner.innerHTML = '<h2>Paused</h2><p class="hint">Space to resume · Esc for levels</p>';
+    if (!r && v.paused) this.banner.innerHTML = '<h2>Paused</h2><p class="hint">Space to resume · Esc for levels · M to mute</p>';
+  }
+
+  private updateHoverTag(info: HoverDisplay | null): void {
+    const blocked = !info || this.menu.classList.contains('show') || !!this.view.world?.result;
+    if (blocked) {
+      this.hoverTag.classList.remove('show');
+      return;
+    }
+    const c = info.critter;
+    const arrow = c.dir === 1 ? '▶' : '◀';
+    const role =
+      c.state === 'build'
+        ? `Builder · ${Math.max(0, PLANKS_PER_BUILD - c.planks)} left`
+        : STATE_LABELS[c.state];
+    const badges: string[] = [];
+    if (c.climber && c.state !== 'climb' && c.state !== 'hoist') badges.push('Climber');
+    if (c.floater && c.state !== 'float') badges.push('Floater');
+    const extra = badges.length ? ` · ${badges.join(' · ')}` : '';
+    const filterNote = info.filter ? ` [${info.filter}]` : '';
+    this.hoverTag.textContent = `${arrow} ${role}${extra}${filterNote}`;
+    this.hoverTag.classList.toggle('ready', info.canAssign);
+    this.hoverTag.classList.toggle('blocked', !info.canAssign);
+    this.hoverTag.classList.add('show');
+    const x = Math.max(70, Math.min(window.innerWidth - 70, info.screenX));
+    const y = Math.max(54, info.screenY);
+    this.hoverTag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+  }
+
+  private toggleMute(): void {
+    this.view.sound.toggleMuted();
+    this.syncMuteButton();
+  }
+
+  private syncMuteButton(): void {
+    const muted = this.view.sound.isMuted;
+    this.muteBtn.innerHTML = muted ? SPEAKER_OFF : SPEAKER_ON;
+    this.muteBtn.classList.toggle('muted', muted);
+    this.muteBtn.setAttribute('aria-pressed', String(muted));
+    this.muteBtn.title = muted ? 'Unmute sound (M)' : 'Mute sound (M)';
   }
 
   /**
@@ -230,6 +309,7 @@ export class Hud {
       const status = !open ? 'Locked' : rec ? `Best ${rec.best}/${l.total}${rec.won ? ' ✓' : ''}` : `Save ${l.required} of ${l.total}`;
       card.innerHTML = `<span class="num">${open ? i + 1 : '🔒'}</span><span class="lname">${l.name}</span><span class="ltier">${l.tier}</span><span class="lstatus">${status}</span>`;
       card.addEventListener('click', () => {
+        this.view.sound.playUi('click');
         this.closeMenu(false);
         void this.start(l);
       });
@@ -249,6 +329,7 @@ export class Hud {
   }
 
   private select(s: Skill): void {
+    if (this.view.selected !== s) this.view.sound.playUi('skill');
     this.view.selected = s;
     this.update();
   }
@@ -256,29 +337,48 @@ export class Hud {
   private cycleSpeed(): void {
     const next: Record<Speed, Speed> = { 1: 2, 2: 4, 4: 1 };
     this.view.speed = next[this.view.speed];
+    this.view.sound.playUi('speed');
     this.update();
   }
 
   private togglePause(): void {
     this.view.paused = !this.view.paused;
+    this.view.sound.playUi(this.view.paused ? 'pause' : 'resume');
     this.update();
   }
 
   private rate(delta: number): void {
-    this.view.command({ type: 'rate', value: this.view.world.releaseRate + delta });
+    if (this.view.command({ type: 'rate', value: this.view.world.releaseRate + delta })) {
+      this.view.sound.playUi('click');
+    }
+  }
+
+  private clearNukeArm(): void {
+    this.nukeArmedAt = 0;
+    this.nukeBtn.classList.remove('armed');
+    if (this.nukeTimer !== null) {
+      clearTimeout(this.nukeTimer);
+      this.nukeTimer = null;
+    }
   }
 
   private nuke(): void {
     const now = performance.now();
     if (now - this.nukeArmedAt < 1500) {
-      this.view.command({ type: 'nuke' });
-      this.nukeArmedAt = 0;
+      this.clearNukeArm();
+      if (this.view.command({ type: 'nuke' })) this.view.sound.playUi('nuke-go');
     } else {
       this.nukeArmedAt = now;
+      this.nukeBtn.classList.add('armed');
+      this.view.sound.playUi('nuke-arm');
+      if (this.nukeTimer !== null) clearTimeout(this.nukeTimer);
+      this.nukeTimer = setTimeout(() => this.clearNukeArm(), 1500);
     }
   }
 
   private restart(): void {
+    this.clearNukeArm();
+    this.view.sound.playUi('click');
     this.start(this.view.world.level);
   }
 
@@ -313,9 +413,10 @@ export class Hud {
     const n = Number(e.key);
     if (n >= 1 && n <= 8) this.select(SKILLS[n - 1]);
     else if (e.key === ' ') (e.preventDefault(), this.togglePause());
-    else if (e.key === 'f') this.cycleSpeed();
-    else if (e.key === 'r') this.restart();
-    else if (e.key === 'n') this.nuke();
+    else if (e.key === 'f' || e.key === 'F') this.cycleSpeed();
+    else if (e.key === 'r' || e.key === 'R') this.restart();
+    else if (e.key === 'n' || e.key === 'N') this.nuke();
+    else if (e.key === 'm' || e.key === 'M') this.toggleMute();
     else if (e.key === '+' || e.key === '=') this.rate(5);
     else if (e.key === '-') this.rate(-5);
   }

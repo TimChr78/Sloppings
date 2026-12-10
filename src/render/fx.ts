@@ -123,13 +123,58 @@ export class Fx {
         else if (e.name === 'burn') this.burn(e.x, e.y);
         else if (e.name === 'splat') this.splat(e.x, e.y);
         else if (e.name === 'saved') for (let i = 0; i < 4; i++) this.sparkle(e.x + rand(-8, 8), e.y - rand(6, 22));
-        else if (e.name === 'plank' || e.name === 'planks-low') {
+        else if (e.name === 'plank') {
           this.puff(e.x + rand(-4, 4), e.y - 2, rand(6, 9));
           this.sparkle(e.x + rand(-3, 3), e.y - 3);
+        } else if (e.name === 'planks-low') {
+          this.puff(e.x + rand(-4, 4), e.y - 2, rand(7, 10));
+          for (let i = 0; i < 3; i++) {
+            this.spawn({
+              x: e.x + rand(-5, 5),
+              y: e.y - rand(14, 22),
+              vx: rand(-12, 12),
+              vy: -rand(24, 46),
+              drag: 1.4,
+              size0: rand(5, 8),
+              size1: 1.5,
+              life: rand(0.45, 0.7),
+              fade: 0.55,
+              frame: pick(this.f.ember),
+              glow: true,
+              alpha: 0.95,
+            });
+          }
         } else if (e.name === 'reject') {
-          for (let i = 0; i < 3; i++) this.sparkle(e.x + rand(-5, 5), e.y - rand(4, 14));
+          for (let i = 0; i < 4; i++) {
+            this.spawn({
+              x: e.x + rand(-4, 4),
+              y: e.y - rand(6, 14),
+              vx: rand(-35, 35),
+              vy: -rand(20, 50),
+              g: GRAVITY * 0.5,
+              size0: rand(3.5, 5.5),
+              size1: 1,
+              life: rand(0.28, 0.45),
+              fade: 0.5,
+              frame: pick(this.f.ember),
+              glow: true,
+              alpha: 0.9,
+            });
+          }
         } else if (e.name === 'assign') {
-          for (let i = 0; i < 2; i++) this.sparkle(e.x + rand(-5, 5), e.y - rand(10, 22));
+          this.spawn({
+            x: e.x,
+            y: e.y - 12,
+            size0: 8,
+            size1: 30,
+            life: 0.38,
+            fade: 0.75,
+            frame: pick(this.f.ring),
+            upright: true,
+            glow: true,
+            alpha: 0.88,
+          });
+          for (let i = 0; i < 4; i++) this.sparkle(e.x + rand(-7, 7), e.y - rand(8, 22));
         }
         break;
       default:
@@ -212,7 +257,7 @@ export class Fx {
 
   /** Clods or chips (matching what's nearby) thrown off a dig, away from the digger. */
   private debris(x: number, y: number, dir: number, n: number, power: number): void {
-    const kind = this.nearRock(x, y) ? this.f.rock : this.f.dirt;
+    const kind = this.isNearRock(x, y) ? this.f.rock : this.f.dirt;
     for (let i = 0; i < n; i++) {
       const side = dir || (Math.random() < 0.5 ? -1 : 1);
       this.spawn({
@@ -231,7 +276,7 @@ export class Fx {
     }
   }
 
-  private nearRock(x: number, y: number): boolean {
+  isNearRock(x: number, y: number): boolean {
     const t = this.terrain;
     let rock = 0;
     let soil = 0;

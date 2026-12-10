@@ -1,6 +1,7 @@
 import { Application, Container, Graphics } from 'pixi.js';
+import { SoundEngine } from '../audio/sound-engine';
 import { BODY_H, BODY_HALF_W, TICK_MS } from '../sim/constants';
-import type { Critter } from '../sim/critter';
+import type { Critter, SimEvent } from '../sim/critter';
 import type { Command, CommandInput, LevelDef, Replay, Skill } from '../sim/level';
 import { World } from '../sim/world';
 import { Atlas } from '../render/atlas';
@@ -28,8 +29,17 @@ const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)
 const MIN_ZOOM_FACTOR = 0.5;
 const MAX_ZOOM_FACTOR = 2.5;
 const MAX_STEPS_PER_FRAME = 16;
+const REDUCED_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export type Speed = 1 | 2 | 4;
+
+export interface HoverDisplay {
+  critter: Critter;
+  screenX: number;
+  screenY: number;
+  canAssign: boolean;
+  filter: 'walkers' | 'left' | 'right' | null;
+}
 
 /**
  * Debug game view: runs the fixed-tick loop, draws terrain, objects and
@@ -37,6 +47,7 @@ export type Speed = 1 | 2 | 4;
  */
 export class GameView {
   world!: World;
+  readonly sound = new SoundEngine();
   selected: Skill = 'digger';
   speed: Speed = 1;
   paused = false;
@@ -44,6 +55,7 @@ export class GameView {
   playback: Command[] | null = null;
   hovered: Critter | null = null;
   onChange: () => void = () => {};
+  onHover: (info: HoverDisplay | null) => void = () => {};
 
   private readonly layer = new Container();
   private objects: LevelObjectsView | null = null;
@@ -62,6 +74,10 @@ export class GameView {
   private zoom = 1;
   private camX = 0;
   private camY = 0;
+  private shakeTrauma = 0;
+  private shakeSeed = 0;
+  private resultSounded: World | null = null;
+  private pointerClient: { x: number; y: number } | null = null;
   private level!: LevelDef;
   private keysDown = new Set<string>();
   /** Screen px along the bottom covered by the HUD: the camera may scroll the level's bottom up past it. */
@@ -127,6 +143,11 @@ export class GameView {
       this.crittersGfx,
     );
     this.renderTime = 0;
+    this.shakeTrauma = 0;
+    this.resultSounded = null;
+    this.hovered = null;
+    this.onHover(null);
+    this.sound.resetLevel();
     this.zoom = this.defaultZoom();
     this.camX = level.camera?.x ?? 0;
     this.camY = level.camera?.y ?? 0;
@@ -144,45 +165,96 @@ export class GameView {
   command(cmd: CommandInput): boolean {
     if (this.playback) return false;
     const ok = this.world.apply({ ...cmd, tick: this.world.tick });
+    this.drainWorldEvents();
     this.onChange();
     return ok;
   }
 
   // ---- loop -----------------------------------------------------------------
 
+  private drainWorldEvents(): void {
+    const w = this.world;
+    if (!w) return;
+    for (const e of w.drainEvents()) {
+      this.fx?.event(e);
+      if (e.type === 'sound' && e.name === 'saved') this.objects?.flareExit(e.x, e.y);
+      else if (e.type === 'trap') this.objects?.snapTrap(e.object);
+      const pos = this.eventPosition(e);
+      const pan = pos ? ((pos.x - this.camX) * this.zoom / Math.max(1, this.app.screen.width)) * 2 - 1 : 0;
+      const nearRock = e.type === 'carve' ? (this.fx?.isNearRock(e.x, e.y) ?? false) : false;
+      this.sound.playEvent(e, pan, nearRock);
+      if (e.type === 'explode') this.addShake(0.85, e.x, e.y, true);
+      else if (e.type === 'trap' && pos) this.addShake(0.28, pos.x, pos.y, false);
+      else if (e.type === 'sound' && e.name === 'splat') this.addShake(0.22, e.x, e.y, false);
+    }
+  }
+
+  private eventPosition(e: SimEvent): { x: number; y: number } | null {
+    if (e.type === 'trap') {
+      const def = this.world.objects[e.object]?.def;
+      return def ? { x: def.x + (def.type === 'trap' ? def.w * 0.5 : 0), y: def.y } : null;
+    }
+    return { x: e.x, y: e.y };
+  }
+
+  private addShake(amount: number, x: number, y: number, allowOffscreen: boolean): void {
+    if (REDUCED_MOTION) return;
+    const viewW = this.app.screen.width / this.zoom;
+    const viewH = this.app.screen.height / this.zoom;
+    const onScreen = x >= this.camX - 24 && x <= this.camX + viewW + 24 && y >= this.camY - 24 && y <= this.camY + viewH + 24;
+    if (!onScreen && !allowOffscreen) return;
+    const atten = onScreen ? 1 : 0.32;
+    this.shakeTrauma = Math.min(1, this.shakeTrauma + amount * atten);
+  }
+
   private frame(dtMs: number): void {
     this.panWithKeys(dtMs);
     const w = this.world;
     if (!w) return;
     const running = !this.paused && !w.result;
+    this.sound.setAmbienceActive(running);
     if (running) {
       this.acc += Math.min(dtMs, 100) * this.speed;
       let steps = 0;
       while (this.acc >= TICK_MS && steps < MAX_STEPS_PER_FRAME && !w.result) {
         this.feedPlayback();
         w.step();
-        for (const e of w.drainEvents()) {
-          this.fx?.event(e);
-          if (e.type === 'sound' && e.name === 'saved') this.objects?.flareExit(e.x, e.y);
-          else if (e.type === 'trap') this.objects?.snapTrap(e.object);
-        }
+        this.drainWorldEvents();
         this.acc -= TICK_MS;
         steps++;
       }
       if (steps > 0) this.onChange();
     }
+    if (w.result && this.resultSounded !== w) {
+      this.resultSounded = w;
+      this.sound.playUi(w.result.won ? 'win' : 'lose');
+    }
     this.terrainView?.sync();
     const alpha = this.paused || w.result ? 1 : Math.min(1, this.acc / TICK_MS);
     // Effects run on game time, so they freeze with pause and speed up with fast-forward; they
     // keep playing after the level ends (the last critter's explosion ends it).
+    const realDt = Math.min(dtMs, 100) / 1000;
     const fxDt = this.paused ? 0 : (Math.min(dtMs, 100) * this.speed) / 1000;
     this.renderTime += fxDt;
+    if (this.pointerClient && !COARSE) {
+      this.hovered = this.pickAt(this.pointerClient.x, this.pointerClient.y, false);
+    }
     this.terrainView?.setTime(this.renderTime);
     this.objects?.update(w, fxDt);
     this.fx?.update(fxDt, { x: this.camX, y: this.camY, w: this.app.screen.width / this.zoom, h: this.app.screen.height / this.zoom });
     this.drawCritters(alpha);
+    // Damped trauma-squared camera shake (purely visual; never drifts camX/camY).
+    let shakeX = 0;
+    let shakeY = 0;
+    if (this.shakeTrauma > 0) {
+      this.shakeSeed += realDt * 46;
+      const mag = this.shakeTrauma * this.shakeTrauma * 6.5;
+      shakeX = Math.sin(this.shakeSeed * 1.7 + 0.3) * mag;
+      shakeY = Math.cos(this.shakeSeed * 2.3 + 1.1) * mag * 0.8;
+      this.shakeTrauma = Math.max(0, this.shakeTrauma - realDt * 2.4);
+    }
     this.layer.scale.set(this.zoom);
-    this.layer.position.set(-this.camX * this.zoom, -this.camY * this.zoom);
+    this.layer.position.set(-this.camX * this.zoom + shakeX, -this.camY * this.zoom + shakeY);
     const cam = {
       x: this.camX,
       y: this.camY,
@@ -208,6 +280,7 @@ export class GameView {
     const g = this.crittersGfx.clear();
     setCritterDetail((this.zoom * this.app.renderer.resolution * BODY_H) / RIG_HEIGHT);
     const seen = new Set<number>();
+    let hoverInfo: HoverDisplay | null = null;
     for (const c of this.world.critters) {
       if (!c.alive) continue;
       seen.add(c.id);
@@ -221,12 +294,30 @@ export class GameView {
       const y = c.prevY + (c.y - c.prevY) * alpha;
       rig.root.position.set(x, y);
       poseCritter(rig, { state: c.state, t: c.age + alpha, seed: c.id, fuse: c.fuse, climber: c.climber, floater: c.floater }, c.dir);
-      if (c === this.hovered) {
+      if (c === this.hovered && !this.playback) {
+        const canAssign = this.world.skills[this.selected] > 0 && c.canAssign(this.selected);
         const pulse = 0.78 + 0.22 * Math.sin(this.renderTime * 7);
-        g.ellipse(x, y, BODY_HALF_W + 9, 5).stroke({ width: 3.5, color: 0x5ff0ff, alpha: 0.28 * pulse });
-        g.ellipse(x, y, BODY_HALF_W + 7, 4).stroke({ width: 1.4, color: 0x9ef8ff, alpha: 0.95 });
+        if (canAssign) {
+          g.ellipse(x, y, BODY_HALF_W + 9, 5).stroke({ width: 3.5, color: 0x5ff0ff, alpha: 0.3 * pulse });
+          g.ellipse(x, y, BODY_HALF_W + 7, 4).stroke({ width: 1.5, color: 0x9ef8ff, alpha: 0.96 });
+          // Small pulsing overhead pointer chevron so the targeted critter pops out of dense crowds.
+          const bob = Math.sin(this.renderTime * 8) * 1.4;
+          const cy = y - BODY_H - 6 + bob;
+          g.moveTo(x - 3.6, cy - 3.2).lineTo(x, cy + 0.8).lineTo(x + 3.6, cy - 3.2).closePath().fill({ color: 0x9ef8ff, alpha: 0.92 });
+        } else {
+          g.ellipse(x, y, BODY_HALF_W + 7, 4).stroke({ width: 1.3, color: 0xe6b578, alpha: 0.55 });
+        }
+        const rect = this.app.canvas.getBoundingClientRect();
+        hoverInfo = {
+          critter: c,
+          screenX: rect.left + (x - this.camX) * this.zoom,
+          screenY: rect.top + (y - BODY_H - 12 - this.camY) * this.zoom,
+          canAssign,
+          filter: this.activePickFilterLabel(),
+        };
       }
     }
+    this.onHover(hoverInfo);
     for (const [id, rig] of this.rigs) {
       if (seen.has(id)) continue;
       rig.root.destroy({ children: true });
@@ -252,9 +343,22 @@ export class GameView {
     this.clampCamera();
   }
 
+  private activePickOpts(): { preferWalkers?: boolean; dir?: 1 | -1 } | undefined {
+    const preferWalkers = this.keysDown.has('Shift');
+    const dir = this.keysDown.has('q') || this.keysDown.has('Q') ? -1 : this.keysDown.has('e') || this.keysDown.has('E') ? 1 : undefined;
+    return preferWalkers || dir ? { preferWalkers, dir } : undefined;
+  }
+
+  private activePickFilterLabel(): HoverDisplay['filter'] {
+    if (this.keysDown.has('q') || this.keysDown.has('Q')) return 'left';
+    if (this.keysDown.has('e') || this.keysDown.has('E')) return 'right';
+    if (this.keysDown.has('Shift')) return 'walkers';
+    return null;
+  }
+
   private pickAt(clientX: number, clientY: number, touch: boolean): Critter | null {
     const p = this.toLevel(clientX, clientY);
-    return this.world.pick(p.x, p.y, this.selected, touch ? Math.max(6, TOUCH_SLOP_PX / this.zoom) : 6);
+    return this.world.pick(p.x, p.y, this.selected, touch ? Math.max(6, TOUCH_SLOP_PX / this.zoom) : 6, this.activePickOpts());
   }
 
   private clampCamera(): void {
@@ -295,7 +399,14 @@ export class GameView {
       const [a, b] = [...pointers.values()];
       return { dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2 };
     };
+    const unlockAudio = () => this.sound.unlock();
+    window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
+    window.addEventListener('keydown', unlockAudio, { capture: true, passive: true });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('pointerleave', () => {
+      this.pointerClient = null;
+      this.hovered = null;
+    });
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -329,7 +440,10 @@ export class GameView {
           this.clampCamera();
         }
       }
-      if (this.world && e.pointerType !== 'touch') this.hovered = this.pickAt(e.clientX, e.clientY, false);
+      if (this.world && e.pointerType !== 'touch') {
+        this.pointerClient = { x: e.clientX, y: e.clientY };
+        this.hovered = this.pickAt(e.clientX, e.clientY, false);
+      }
     });
     const release = (e: PointerEvent) => {
       pointers.delete(e.pointerId);
